@@ -1,4 +1,5 @@
 import copy
+import json
 import unittest
 from unittest.mock import patch
 
@@ -25,6 +26,35 @@ class GeometriaCordon(unittest.TestCase):
             self.assertEqual(R.decidir(copia), 'revision')
         r['fallo'] = True
         self.assertEqual(R.decidir(r), 'revision')
+
+    def test_frente_junto_a_un_cano_suelto_requiere_dos_lecturas(self):
+        from PIL import Image
+        import verificador as V
+
+        img = Image.new('RGB', (300, 400))
+        posicion = dict(relacion='cano_suelto_delante_del_indicio', rasgo='Un tubo en la cuneta.',
+                        recuadro=[300, 700, 500, 900])
+        con_frente = dict(apoyo_y_bordes='El frente del cordón sigue alineado.',
+                          evaluacion='superficie_o_junta')
+        with patch.object(V, '_llamar', side_effect=[json.dumps(posicion), json.dumps(con_frente)]) as llamar:
+            frente = R.consultar_frente(img)
+        self.assertEqual([c.kwargs['etapa'] for c in llamar.call_args_list],
+                         ['cordon_objeto_delante', 'cordon_frente_independiente'])
+        base = revision(['rotura_estructural'] * 3, frente_junto_al_cano=frente)
+        self.assertEqual(R.decidir(base), 'revision')
+        for estado in ('no_evaluable', 'tramo_fuera_de_asiento', 'cuerpo_faltante'):
+            with self.subTest(estado=estado):
+                self.assertEqual(R.decidir(dict(base, frente_junto_al_cano=dict(frente, evaluacion=estado))),
+                                 'confirmado')
+        self.assertEqual(R.decidir(dict(base, desempate={'decision': 'seccion_perdida'})), 'confirmado')
+        self.assertEqual(R.decidir(dict(base, frente_junto_al_cano={'fallo': True})), 'confirmado')
+        otras = dict(posicion, relacion='cano_expuesto_por_rotura', recuadro=[])
+        with patch.object(V, '_llamar', return_value=json.dumps(otras)) as llamar:
+            self.assertIsNone(R.consultar_frente(img))
+            llamar.assert_called_once()
+        with patch.object(V, '_llamar', return_value=json.dumps(dict(posicion, recuadro=[200, 30, 100, 10]))):
+            with self.assertRaises(ValueError):
+                R.consultar_frente(img)
 
     def test_diseno_y_desgaste_no_confirman_reparacion(self):
         self.assertEqual(R.decidir(revision(['sano', 'desgaste_superficial', 'diseno_funcional'])), 'sin_rotura')
