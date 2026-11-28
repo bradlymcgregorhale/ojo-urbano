@@ -108,11 +108,9 @@ def comparar_contexto(esperado, resultado):
 
 
 def medidas_bolsas(resultado):
-    escombros = next((p for p in resultado["problemas"] if p["key"] == "retiro_escombros"), None)
-    if escombros is None:
-        return {}
     revision = resultado.get("verificacion_escombros") or {}
     medidas = {k: revision[k] for k in ("bolsas_minimo", _CAMPO_COMPLETO, "bolsas_fuentes") if k in revision}
+    escombros = next((p for p in resultado["problemas"] if p["key"] == "retiro_escombros"), {})
     if "bolsas" in escombros:
         medidas["bolsas"] = escombros["bolsas"]
     return medidas
