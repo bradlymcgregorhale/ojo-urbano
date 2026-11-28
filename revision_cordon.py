@@ -31,10 +31,11 @@ def roturas_del_cordon(lecturas):
 
 
 def admite_desempate(lecturas):
-    # Los tres ubican la irregularidad en el cordón, pero difieren sobre su causa.
+    # Una abstención sobre el cordón identificado permite consultar el detalle.
     return (len(lecturas) == 3 and roturas_del_cordon(lecturas) == 2
             and all(v['pieza'] == 'cordon' and v['estado'] in {
-                'rotura_estructural', 'diseno_funcional', 'desgaste_superficial'} for v in lecturas))
+                'rotura_estructural', 'diseno_funcional', 'desgaste_superficial', 'indeterminado'}
+                    for v in lecturas))
 
 
 def consultar_desempate(img):
