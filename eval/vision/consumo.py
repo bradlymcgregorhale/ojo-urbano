@@ -171,11 +171,10 @@ def _desde_respuestas(caso):
                    "respuesta_contexto": verificada, "origenes_cache": origenes_cache}
 
 
-def _validar(casos):
+def _validar(casos, pedidos):
     if not isinstance(casos, list) or not casos:
         raise ValueError("El manifiesto requiere una lista de casos")
     fichas = {}
-    pedidos = {}
     for entrada in casos:
         caso = _desde_respuestas(entrada)
         if "contexto_esperado" in caso:
@@ -198,7 +197,7 @@ def _validar(casos):
             if intentos is not None and (type(intentos) is not int or intentos < 0):
                 raise ValueError("El total esperado de intentos debe ser no negativo o null")
             pedidos[pedido] = intentos
-    return fichas, pedidos
+    return fichas.values()
 
 
 def _importes_recibos(recibos):
@@ -356,12 +355,15 @@ def _resumir_fotos(resumen, detalle):
     resumen["maximo_conciliado_usd"] = str(maximo) if maximo is not None else None
 
 
-def conciliar(casos, eventos, recibos=()):
-    fichas, pedidos = _validar(casos)
+def conciliar(casos, eventos, recibos=(), *, otros_manifiestos=()):
+    pedidos = {}
+    fichas = []
+    for lote in (casos, *otros_manifiestos):
+        fichas.extend(_validar(lote, pedidos))
     importes_recibos = _importes_recibos(recibos)
     intentos, cargos, pendientes, sin_generacion = _cargos(eventos, pedidos, importes_recibos)
     originales_por_foto = defaultdict(set)
-    for caso in fichas.values():
+    for caso in fichas:
         if "foto_sha256" in caso:
             originales = caso["pedidos"].keys() - caso["origenes_cache"].keys()
             originales_por_foto[_clave_foto_modo(caso)].update(originales)
@@ -370,7 +372,7 @@ def conciliar(casos, eventos, recibos=()):
         "casos", "casos_conciliados", "casos_con_consumo_pendiente", "casos_sobre_el_tope",
         "casos_sin_puntuar", "casos_con_diferencias", "diferencias_de_etiqueta",
     ), 0))
-    for caso in fichas.values():
+    for caso in fichas:
         vinculados = caso["pedidos"]
         origenes_cache = caso["origenes_cache"]
         originales = (originales_por_foto[_clave_foto_modo(caso)] if "foto_sha256" in caso
@@ -432,15 +434,16 @@ def conciliar(casos, eventos, recibos=()):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--casos", required=True, type=Path, help="Manifiesto privado de la ejecución")
+    parser.add_argument("--casos", required=True, action="append", type=Path,
+                        help="Manifiesto privado de una ejecución (repetible)")
     parser.add_argument("--uso", required=True, action="append", type=Path, help="Log de uso (repetible)")
     parser.add_argument("--recibos", action="append", type=Path, default=[],
                         help="Respuesta JSON de /generation o lista de respuestas (repetible)")
     parser.add_argument("--detalle", required=True, type=Path, help="Archivo privado nuevo para el detalle")
     args = parser.parse_args()
     try:
-        casos = json.loads(args.casos.read_text(encoding="utf-8"))["casos"]
-        resumen, detalle = conciliar(casos, leer_uso(args.uso), leer_recibos(args.recibos))
+        casos, *otros = (json.loads(ruta.read_text(encoding="utf-8"))["casos"] for ruta in args.casos)
+        resumen, detalle = conciliar(casos, leer_uso(args.uso), leer_recibos(args.recibos), otros_manifiestos=otros)
         with open(args.detalle, "x", encoding="utf-8",
                   opener=lambda ruta, flags: os.open(ruta, flags, 0o600)) as archivo:
             json.dump(detalle, archivo, ensure_ascii=False, indent=2)
