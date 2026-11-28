@@ -431,7 +431,14 @@ def clasificar(img, local, categorias, modelos, *, contexto=''):
             lectores = [luna]
             humedos = {'contenedor_humedos_lateral', 'contenedor_humedos_bilateral'}
             contenedores = lecturas[1] if len(lecturas) == 3 else None
-            if (modos.con_reservas() and not contexto and sol != luna and contenedores
+            predichas = local.get('predichas')
+            if (not contexto and sol != luna and all(r is not None for r in lecturas)
+                    and contenedores and predichas and tipo_actual != set(inventario)
+                    and tipo_actual == set(contenedores['confirmadas']).intersection(TIPOS)
+                    and tipo_actual == {p['key'] for p in predichas}.intersection(TIPOS)):
+                inventario = [k for k in confirmadas if k in TIPOS]
+                lectores = [sol, luna, 'modelo_local']
+            elif (modos.con_reservas() and not contexto and sol != luna and contenedores
                     and tipo_actual & humedos == {'contenedor_humedos_lateral'}
                     and (tipo_actual ^ set(inventario)) == humedos
                     and tipo_actual == set(inicio.get('confirmadas', {})).intersection(TIPOS)
