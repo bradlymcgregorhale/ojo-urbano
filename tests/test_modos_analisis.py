@@ -39,6 +39,78 @@ def perfiles():
 
 
 class Configuracion(unittest.TestCase):
+    def test_poda_revisa_las_bolsas_en_la_decision_existente(self):
+        import prueba_completo as prueba
+
+        for indicio, comentario, revisar in (('bolsas cerradas', '', True),
+                                             ('un objeto blanco', '', False),
+                                             ('bolsas cerradas', 'Es material de obra', False)):
+            with self.subTest(indicio=indicio, comentario=comentario):
+                etapas = []
+
+                def responder(modelo, mensajes, **opciones):
+                    etapa = opciones['etapa']
+                    etapas.append(etapa)
+                    poda = {'key': 'retiro_poda', 'evidencia': 'Ramas cortadas apiladas en la vereda.'}
+                    dudas = [{'key': 'recoleccion', 'evidencia': indicio}] if etapa == 'prueba_inicio' else []
+                    if etapa == 'prueba_decision':
+                        self.assertEqual('En esta escena distinguí las ramas sueltas' in mensajes[0]['content'],
+                                         revisar)
+                    return json.dumps({'confirmadas': [poda], 'dudosas': dudas, 'pedidos': []})
+
+                with patch.object(V, '_llamar', side_effect=responder):
+                    fuentes, _, _ = prueba.clasificar(
+                        Image.new('RGB', (20, 20)), {}, ('retiro_poda', 'recoleccion'),
+                        ('t/decision', 't/dirigidos', 't/alcance'), contexto=comentario)
+                self.assertEqual(set(fuentes), {'retiro_poda'})
+                self.assertCountEqual(etapas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision'])
+
+    def test_bolsas_junto_a_poda_se_revisan_solo_si_son_dos_retiros(self):
+        import prueba_completo as prueba
+
+        for ramas, bolsas, comentario, obra, bolson, espera_lectura, confirma in (
+            ('pila_suelta', 'cerradas_descartadas_aparte', '', False, False, True, True),
+            ('solo_embolsadas', 'vegetacion_visible', '', False, False, True, False),
+            ('pila_suelta', 'retiro_con_cartel', '', False, False, True, False),
+            ('pila_suelta', 'indeterminado', '', False, False, True, False),
+            ('pila_suelta', 'cerradas_descartadas_aparte', 'Hay escombros', False, False, False, False),
+            ('pila_suelta', 'cerradas_descartadas_aparte', '', True, False, False, False),
+            ('pila_suelta', 'cerradas_descartadas_aparte', '', False, True, False, False),
+        ):
+            with self.subTest(ramas=ramas, bolsas=bolsas, comentario=comentario, obra=obra, bolson=bolson):
+                poda = {'key': 'retiro_poda', 'evidencia': 'Hay ramas cortadas y bolsas sobre la vereda.'}
+
+                def responder(modelo, mensajes, **opciones):
+                    etapa = opciones['etapa']
+                    reserva = M.reservar_consulta(etapa, modelo=modelo)
+                    M.liquidar_consulta(reserva, {'cost': .0001})
+                    if etapa == 'prueba_bolsas_poda':
+                        self.assertEqual(modelo, 't/decision')
+                        return json.dumps({'ramas': ramas, 'bolsas': bolsas,
+                                           'ubicacion_relativa': 'Bolsas cerradas delante de las ramas sueltas.'})
+                    lectura = {'confirmadas': [poda], 'dudosas': [], 'pedidos': []}
+                    if obra and etapa == 'prueba_retiros':
+                        lectura['dudosas'].append({'key': 'retiro_escombros', 'evidencia': 'Material tapado.'})
+                    if bolson and etapa == 'prueba_retiros':
+                        lectura['solo_residuos_del_bolson'] = True
+                    return json.dumps(lectura)
+
+                perfil = M.cargar(V, {}, {
+                    'VERIFICADORES_PRUEBA': 't/decision,t/dirigidos,t/alcance',
+                    'PRUEBA_RESERVAS_USD': json.dumps(dict(_RESERVAS, prueba_bolsas_poda='.0034')),
+                })['prueba']
+                with M.usar(perfil), patch.object(V, '_llamar', side_effect=responder) as consulta:
+                    fuentes, _, modelo = prueba.clasificar(
+                        Image.new('RGB', (20, 20)), {}, ('retiro_poda', 'retiro_escombros', 'recoleccion'),
+                        ('t/decision', 't/dirigidos', 't/alcance'), contexto=comentario)
+                self.assertEqual('recoleccion' in fuentes, confirma)
+                self.assertIn('retiro_poda', fuentes)
+                self.assertEqual(any(c.kwargs['etapa'] == 'prueba_bolsas_poda'
+                                     for c in consulta.call_args_list), espera_lectura)
+                if confirma:
+                    self.assertIn({'key': 'recoleccion', 'evidencia': 'Bolsas cerradas delante de las ramas sueltas.'},
+                                  modelo['categorias'])
+
     def test_senal_de_opacidad_no_requiere_una_frase_del_lector(self):
         from prueba_completo import _excluir_indicios_insuficientes
         for evidencia, pendiente in (('Bolsas negras junto al contenedor.', True),

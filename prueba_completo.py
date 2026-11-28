@@ -260,6 +260,50 @@ def _venta_en_la_calle(modelo, vistas):
     return None
 
 
+def _hay_poda_con_bolsas(lecturas, final=None):
+    if not all(lecturas):
+        return False
+    retiros, inicio = lecturas[0], lecturas[-1]
+    if ('retiro_poda' not in retiros['confirmadas'] or 'retiro_poda' not in inicio['confirmadas']
+            or retiros.get('solo_residuos_del_bolson') is True):
+        return False
+    consideradas = [*lecturas, final] if final is not None else lecturas
+    if any({'retiro_escombros', 'situacion_calle'}.intersection(lectura[estado])
+           for lectura in consideradas for estado in ESTADOS_LECTURA):
+        return False
+    if final is None:
+        return any(re.search(r'\bbolsas?\b', inicio[estado].get('recoleccion', ''), re.I)
+                   for estado in ESTADOS_LECTURA)
+    return any(re.search(r'\bbolsas?\b', texto, re.I) for lectura in lecturas
+               for estado in ESTADOS_LECTURA for texto in lectura[estado].values())
+
+
+def _bolsas_aparte_de_poda(modelo, foto):
+    estados = {
+        'ramas': ['pila_suelta', 'solo_embolsadas', 'sin_pila', 'indeterminado'],
+        'bolsas': ['cerradas_descartadas_aparte', 'vegetacion_visible', 'retiro_con_cartel',
+                   'material_de_obra', 'en_uso', 'sin_bolsas_aparte', 'indeterminado'],
+    }
+    esquema = _objeto({'ubicacion_relativa': _TEXTO, **{
+        campo: {'type': 'string', 'enum': valores} for campo, valores in estados.items()}})
+    mensajes = [{'role': 'system', 'content': cargar_prompt('prueba/bolsas_poda')},
+                {'role': 'user', 'content': foto}]
+    try:
+        valor = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=480, intentos=1,
+                                          etapa='prueba_bolsas_poda', esquema=esquema, esfuerzo='low'))
+        evidencia = valor.get('ubicacion_relativa')
+        if (any(valor.get(k) not in opciones for k, opciones in estados.items())
+                or not isinstance(evidencia, str) or not evidencia.strip()):
+            raise ValueError('Falta la lectura de las bolsas junto a las ramas')
+        if valor['ramas'] == 'pila_suelta' and valor['bolsas'] == 'cerradas_descartadas_aparte':
+            return V._texto_limpio(evidencia, V.EVID_MAX)
+    except modos.ConsultaSinSaldo:
+        pass
+    except (AttributeError, TypeError, ValueError, OSError):
+        modos.fallo('prueba_bolsas_poda')
+    return None
+
+
 def _observaciones_previas(lecturas):
     observaciones, vistos = [], set()
     for lectura in lecturas:
@@ -388,7 +432,16 @@ def clasificar(img, local, categorias, modelos, *, contexto=''):
     if observaciones:
         datos = json.dumps({'observaciones_previas': observaciones}, ensure_ascii=False)
         entrada = [{'type': 'text', 'text': datos}, *foto]
-    final = _leer(sol, _decision(previas, scores, claves), entrada, 'decision', claves, contexto=contexto)
+    texto_decision = _decision(previas, scores, claves)
+    if not contexto and not modos.con_reservas() and _hay_poda_con_bolsas(lecturas):
+        texto_decision += ('\nEn esta escena distinguí las ramas sueltas de las bolsas. Si ves ramas cortadas '
+                           'y al menos una bolsa opaca llena, cerrada y descartada aparte en la vía pública, '
+                           'confirmá retiro_poda y recoleccion. En la evidencia de recoleccion indicá dónde está '
+                           'la bolsa aparte de las ramas, sin suponer su contenido. Si son dos grupos, '
+                           'solo_bolsas_opacas es false. Las bolsas que dejan ver restos vegetales o llevan '
+                           'cartel de retiro programado son poda. No sumes recoleccion por un bulto '
+                           'indistinto, material de obra, pertenencias en uso o ramas dentro de bolsas.')
+    final = _leer(sol, texto_decision, entrada, 'decision', claves, contexto=contexto)
     if final is None:
         return {}, {}, None
     confirmadas, dudas = final['confirmadas'], final['dudosas']
@@ -493,6 +546,14 @@ def clasificar(img, local, categorias, modelos, *, contexto=''):
     _excluir_indicios_insuficientes(fuentes, confirmadas, dudas, pedidos, retiros,
                                     solo_opacas=True in votos_opacas and False not in votos_opacas)
     reservas = modos.perfil_actual().reservas_prueba if modos.con_reservas() else {}
+    if (not contexto and 'retiro_poda' in fuentes and recoleccion not in fuentes
+            and recoleccion in claves and 'retiro_escombros' not in fuentes and True not in votos_bolson
+            and 'prueba_bolsas_poda' in reservas
+            and _hay_poda_con_bolsas(lecturas, final) and modos.caben_apoyos('prueba_bolsas_poda')):
+        evidencia_bolsas = _bolsas_aparte_de_poda(sol, foto)
+        if evidencia_bolsas:
+            fuentes[recoleccion] = [sol]
+            confirmadas[recoleccion] = evidencia_bolsas
     if (not fuentes and not confirmadas and scores.get('manteros', 0) >= .50
             and 'prueba_venta' in reservas and pedidos.get('manteros') != 'contradice'
             and not mercaderia_en_interior(dudas.get('manteros'))
