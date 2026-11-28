@@ -5,6 +5,7 @@ import re
 
 from contexto_ocupacion import mercaderia_en_interior
 import modos_analisis as modos
+import revision_cordon
 from prompts import cargar_prompt
 import verificador as V
 
@@ -40,6 +41,22 @@ OBJETOS = ('Si confirmás retiro_muebles, enumerá en objetos hasta ocho volumin
            'visible una vez, hasta 15. Usá null si no podés contar o no confirmás retiro_muebles. Si no podés '
            'identificar ningún objeto o no confirmás el retiro, devolvé objetos=[].')
 MATERIALES_OBRA = ('obra_visible', 'obra_por_presentacion')
+UBICACION_CORDON = (
+    'Ubicá el indicio de daño más importante del cordón de hormigón, la pieza longitudinal entre la '
+    'vereda y la calle. Indicá el centro del indicio en coordenadas normalizadas en milésimos desde el '
+    'borde izquierdo y superior. Si no hay daños, indicá el punto del cordón que parezca más irregular. '
+    'No clasifiques la foto.'
+)
+DETALLE_CORDON = (
+    'La primera imagen muestra la escena, la segunda amplía un punto del cordón. Como inspector de '
+    'mantenimiento municipal decidí si amerita reparar el cuerpo del cordón. Una fisura menor o un corte '
+    'a ambos lados de una boca de desagüe no amerita obra. Tampoco un objeto suelto apoyado sobre un '
+    'cordón continuo, una rotura de baldosa o residuos en la cuneta. Buscá una pérdida importante y '
+    'accidental de volumen, hundimiento o bloque del propio cordón roto y desplazado. Situá la cara '
+    'superior y la cara hacia la calle, comprobá si ambas pierden la continuidad en el mismo punto. Si '
+    'la rotura no supera un daño superficial o no se distingue ese cambio, usá duda o sin_obra. Describí '
+    'qué parte está fuera de su posición y cómo se ve el espacio que ocupaba, sin datos personales.'
+)
 ESTADOS_ALCANCE = {
     'ubicacion': ('publica', 'privada', 'indeterminada'),
     'presentacion': ('sacos_portables_o_suelto', 'solo_bolson_izado', 'sin_pila', 'indeterminada'),
@@ -253,6 +270,46 @@ def _venta_en_la_calle(modelo, vistas):
     except (AttributeError, TypeError, ValueError, OSError):
         modos.fallo('prueba_venta')
     return None
+
+
+def _detalle_cordon(img, modelo, voluminoso_sin_corroborar=''):
+    def consultar(etapa, texto, fotos, esquema, limite, esfuerzo):
+        vistas = [{'type': 'image_url', 'image_url': {'url': V._imagen_data_url(foto, lado=1400)}}
+                  for foto in fotos]
+        mensajes = [{'role': 'system', 'content': texto}, {'role': 'user', 'content': vistas}]
+        return V._extraer_json(V._llamar(modelo, mensajes, max_tokens=limite, intentos=1,
+                                        etapa=etapa, esquema=esquema, esfuerzo=esfuerzo))
+
+    etapa = 'cordon_objeto_delante'
+    try:
+        if re.search(r'\b(?:canos?|tubos?|tubular(?:es)?)\b', V._norm_texto(voluminoso_sin_corroborar)):
+            frente = revision_cordon.consultar_frente(img)
+            if frente and frente['evaluacion'] in ('superficie_o_junta', 'no_evaluable'):
+                return ('duda' if frente['evaluacion'] == 'no_evaluable' else 'sin_obra'), frente['evidencia']
+        etapa = 'prueba_cordon_posicion'
+        coordenadas = _objeto({k: {'type': 'integer'} for k in ('x', 'y')})
+        punto = consultar(etapa, UBICACION_CORDON, [img], coordenadas, 850, 'medium')
+        if not isinstance(punto, dict) or not all(
+                type(punto.get(k)) is int and 0 <= punto[k] <= 1000 for k in ('x', 'y')):
+            raise ValueError('Ubicación de cordón inválida')
+        ancho, alto = img.size
+        x, y = punto['x'] * ancho / 1000, punto['y'] * alto / 1000
+        radio = max(48, round(min(ancho, alto) * .18))
+        detalle = img.crop((max(0, x - radio), max(0, y - radio),
+                            min(ancho, x + radio), min(alto, y + radio)))
+        detalle.thumbnail((800, 800))
+
+        etapa = 'prueba_cordon_detalle'
+        decisiones = ['obra', 'sin_obra', 'duda']
+        esquema = _objeto({'evidencia': _TEXTO, 'decision': {'type': 'string', 'enum': decisiones}})
+        valor = consultar(etapa, DETALLE_CORDON, [img, detalle], esquema, 1500, 'high')
+        if (not isinstance(valor, dict) or valor.get('decision') not in decisiones
+                or not isinstance(valor.get('evidencia'), str) or not valor['evidencia'].strip()):
+            raise ValueError('Detalle de cordón inválido')
+        return valor['decision'], valor['evidencia'].strip()[:500]
+    except (AttributeError, TypeError, ValueError, OSError, RuntimeError):
+        modos.fallo(etapa)
+        return None, 'Queda pendiente revisar el detalle del cordón.'
 
 
 def _revisar_bolsas_en_decision(lecturas):
@@ -542,6 +599,16 @@ def clasificar(img, local, categorias, modelos, *, contexto=''):
         dudas[obstruccion] = 'Falta corroborar una barrera separada del equipamiento comercial.'
         if pedidos.get(obstruccion) == 'compatible':
             pedidos[obstruccion] = 'neutral'
+    cordon = 'reparacion_cordon'
+    if cordon in confirmadas and sol == 'openai/gpt-6.2-sol' and not modos.con_reservas():
+        corroborado = cordon in inicio.get('confirmadas', {})
+        voluminoso = '' if corroborado else confirmadas.get('retiro_muebles', '')
+        decision, evidencia = _detalle_cordon(img, sol, voluminoso)
+        if decision in (None, 'sin_obra') or (decision == 'duda' and not corroborado):
+            del confirmadas[cordon]
+            dudas[cordon] = evidencia
+            if pedidos.get(cordon) == 'compatible':
+                pedidos[cordon] = 'neutral'
     fuentes = {k: [sol] for k in confirmadas}
     tipo_actual = set(confirmadas).intersection(TIPOS)
     ranking = sorted(((scores.get(k, 0), k) for k in TIPOS), reverse=True)
