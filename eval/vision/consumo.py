@@ -355,7 +355,7 @@ def _resumir_fotos(resumen, detalle):
     resumen["maximo_conciliado_usd"] = str(maximo) if maximo is not None else None
 
 
-def conciliar(casos, eventos, recibos=(), *, otros_manifiestos=()):
+def conciliar(casos, eventos, recibos=(), *, otros_manifiestos=(), exigir_recibos=False):
     pedidos = {}
     fichas = []
     for lote in (casos, *otros_manifiestos):
@@ -385,11 +385,14 @@ def conciliar(casos, eventos, recibos=(), *, otros_manifiestos=()):
             subtotal = sum(cargos[pedido].values(), Decimal(0)) + adicional
             origen = origenes_cache.get(pedido)
             origen_presente = origen is None or origen in originales
+            con_recibo = len(cargos[pedido].keys() & importes_recibos.keys())
+            recibos_completos = con_recibo == len(cargos[pedido])
             registros.append({
                 "pedido": pedido, "intentos_esperados": esperados, "intentos_identificados": observados,
                 "generaciones_con_importe": len(cargos[pedido]), "costo_conocido_usd": str(subtotal),
-                "generaciones_con_recibo": len(cargos[pedido].keys() & importes_recibos.keys()),
-                "conciliado": observados == esperados and pedido not in pendientes and origen_presente,
+                "generaciones_con_recibo": con_recibo,
+                "conciliado": (observados == esperados and pedido not in pendientes and origen_presente
+                               and (not exigir_recibos or recibos_completos)),
                 **({"origen_cache": origen} if origen is not None else {}),
                 **({"costo_sin_generacion_usd": str(adicional)} if adicional else {}),
             })
@@ -439,11 +442,14 @@ def main():
     parser.add_argument("--uso", required=True, action="append", type=Path, help="Log de uso (repetible)")
     parser.add_argument("--recibos", action="append", type=Path, default=[],
                         help="Respuesta JSON de /generation o lista de respuestas (repetible)")
+    parser.add_argument("--exigir-recibos", action="store_true",
+                        help="Dejar pendiente toda generación que no tenga recibo del proveedor")
     parser.add_argument("--detalle", required=True, type=Path, help="Archivo privado nuevo para el detalle")
     args = parser.parse_args()
     try:
         casos, *otros = (json.loads(ruta.read_text(encoding="utf-8"))["casos"] for ruta in args.casos)
-        resumen, detalle = conciliar(casos, leer_uso(args.uso), leer_recibos(args.recibos), otros_manifiestos=otros)
+        resumen, detalle = conciliar(casos, leer_uso(args.uso), leer_recibos(args.recibos),
+                                     otros_manifiestos=otros, exigir_recibos=args.exigir_recibos)
         with open(args.detalle, "x", encoding="utf-8",
                   opener=lambda ruta, flags: os.open(ruta, flags, 0o600)) as archivo:
             json.dump(detalle, archivo, ensure_ascii=False, indent=2)

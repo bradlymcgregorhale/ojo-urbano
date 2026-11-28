@@ -60,6 +60,18 @@ class PruebaConsumo(unittest.TestCase):
         self.assertEqual(segundo["respuestas_sin_traza"], 2)
         self.assertFalse(segundo["conciliado"])
 
+    def test_exigir_recibos_deja_la_foto_pendiente_hasta_conciliar_todos_sus_cargos(self):
+        casos = [caso("a", {"p": 2}, foto_sha256="a" * 64)]
+        eventos = [uso("p", "g1", .003), uso("p", "g2", .001, intento=2)]
+        recibos = [recibo("g1", .003), recibo("g2", .001)]
+        for cantidad in (0, 1, 2):
+            with self.subTest(cantidad=cantidad):
+                resumen, [fila] = conciliar(casos, eventos, recibos[:cantidad], exigir_recibos=True)
+                self.assertEqual(fila["foto_conciliada"], cantidad == 2)
+                self.assertEqual(fila["costo_conocido_usd"], "0.004")
+                self.assertEqual(fila["pedidos"][0]["generaciones_con_recibo"], cantidad)
+                self.assertEqual(resumen["maximo_conciliado_usd"], "0.004" if cantidad == 2 else None)
+
     def test_un_caso_sin_verificacion_o_con_otro_modo_no_se_puntua(self):
         metadatos = {"modo": "prueba", "modo_version": "v"}
         referencia = metadatos | {"id": "a", "entrada": "ojo_urbano", "esperado": {"recoleccion": True}}
