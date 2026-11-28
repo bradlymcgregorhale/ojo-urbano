@@ -96,6 +96,8 @@ Para evaluar Completo (prueba) con un límite de admisión de USD 0,01, configur
 
 La reserva opcional `prueba_venta` permite revisar una foto sin hallazgos cuando el modelo local detecta indicios de un puesto callejero. El lector de decisión vuelve a mirar la foto y dos detalles para distinguir la mercadería que se ofrece en la calle de una vidriera o de pertenencias. La revisión usa el saldo que queda después de las lecturas principales.
 
+En el perfil público de Completo (prueba), si la primera lectura señala bolsas para recolección y tanto esa lectura como la de retiros reconocen poda, la decisión final revisa ambos grupos en la misma foto. Si ve bolsas cerradas descartadas aparte de las ramas sueltas, propone los dos retiros. Las bolsas con restos vegetales visibles o con cartel de retiro programado corresponden a poda.
+
 `leer_chapa` también admite un objeto con un importe por identificador de modelo de `LECTORES_CHAPA`. La lectura se inicia cuando todos los lectores del recorte tienen una reserva y la suma cabe en el saldo restante.
 
 El flujo guarda saldo para la decisión mientras corre las lecturas previas. Antes de cada apoyo o reintento, toma en cuenta lo cobrado y lo reservado por los pedidos en curso. Si la revisión de alcance o de chapa requiere varios lectores, las consultas se admiten como grupo. Si falta un importe o se excede la reserva, detiene las llamadas siguientes. El JSON marca el resultado parcial con el motivo en `analisis_limitaciones`. La reserva controla qué consultas empiezan. El importe final de una consulta ya enviada lo informa el proveedor.
