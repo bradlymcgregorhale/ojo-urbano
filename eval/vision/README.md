@@ -107,6 +107,12 @@ También podés fijar `contexto_esperado` en los casos con texto vecinal. Por ej
 
 ### Medición con lecturas nuevas
 
+Para repetir la medición de las 834 fotos con el perfil de un centavo, cargá las reservas en la misma terminal que el evaluador. La decisión final y la revisión de venta usan OpenAI Flex. Las demás lecturas usan la tarifa habitual de OpenAI.
+
+```sh
+. eval/vision/perfil-centavo.env
+```
+
 Una vez definido el presupuesto, usá la candidata con `PRUEBA_RESERVAS_USD` configurado y elegí los casos por ID. La medición parte de predicciones locales guardadas y ejecuta la ruta elegida con las llamadas reales del perfil.
 
 ```sh
