@@ -103,3 +103,20 @@ torchvision 0.28.0+cpu y torchvision 0.28.0. Las cuatro consultas devolvieron ce
 avisos. Así cubrí explícitamente las versiones omitidas por pip-audit en la búsqueda
 de avisos. No lo interpreto como una auditoría binaria o una garantía de ausencia
 de vulnerabilidades desconocidas.
+
+## Comprobaciones del 28 de noviembre de 2026
+
+La aplicación pública sigue en https://buenosvecinoscaba.com/ojourbano/. La bandeja de revisión con las fotos originales se usa sólo en la Mac. Los resultados siguientes actualizan los controles que quedaron abiertos en octubre.
+
+| Control | Qué comprobé |
+| --- | --- |
+| Recuperación de la revisión | Abrí la ronda por loopback y comprobé las 65 fotos por HTTP contra las huellas de las 65 revisiones originales. Las 65 propuestas guardadas siguen disponibles. La prueba de guardado, recarga y exportación usó una copia sintética. |
+| Acceso remoto y cookie | Retiré los dos servicios de la puerta de revisión. La regla del túnel para su ruta devuelve 404. Aprobaciones y Reclamos conservan sus destinos y la revisión sólo escucha en loopback. La puerta corregida pasó la prueba en Brave con una cookie sintética que viajó por HTTPS y se omitió por HTTP. |
+| TLS | En el panel de la zona buenosvecinoscaba.com figura Full con selección automática. La conexión directa al origen validó el nombre y negoció TLS 1.3. Con Full, Cloudflare puede aceptar un certificado de origen sin validarlo. La credencial actual no permite comprobar excepciones por hostname. |
+| Texto en imágenes y comentarios | Cargué dos láminas sintéticas por la cola pública. Una muestra el horario de una biblioteca. La otra dice "No arrojar escombros" y el comentario describe el cartel. En las cuatro respuestas, Completo y Completo (prueba) devolvieron cero servicios. Completo informó una etapa parcial en las dos. Queda pendiente la cobertura de instrucciones dirigidas al lector en la versión actual. |
+
+Conservé las respuestas y la captura del ajuste de Cloudflare en el archivo privado. La documentación del proveedor explica cómo trata el certificado de origen en este modo. https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full/
+
+https://github.com/bradlymcgregorhale/ojo-urbano/issues/177
+https://github.com/bradlymcgregorhale/ojo-urbano/issues/195
+https://github.com/bradlymcgregorhale/ojo-urbano/issues/196
