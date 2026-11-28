@@ -1912,14 +1912,19 @@ def _pregunta_encuadre(data_url):
     de evaluacion_foto.MOTIVOS_CONTEXTO. Una salida cortada, un JSON ajeno o un
     motivo inventado no votan (el lector queda fuera del dict).
     """
+    perfil = modos.perfil_actual()
+    completo = perfil is None or perfil.modo == "alto"
+
     def _uno(modelo):
+        # En Gemini el razonamiento también consume el límite de salida.
+        limite = 1200 if completo and modelo == "google/gemini-3.5-flash" else 400
         contenido = _llamar(modelo, [
             {"role": "system", "content": _PROMPT_ENCUADRE_HIGIENE},
             {"role": "user", "content": [
                 {"type": "text", "text": "La foto:"},
                 {"type": "image_url", "image_url": {"url": data_url}},
             ]},
-        ], max_tokens=400, etapa="pregunta_encuadre")
+        ], max_tokens=limite, etapa="pregunta_encuadre")
         v = _extraer_json(contenido)
         suficiente = v.get("contexto_suficiente")
         if type(suficiente) is not bool:

@@ -5270,6 +5270,21 @@ check("  cada lector queda con su voto y su motivo",
       {m: (l["contexto_suficiente"], l["motivos_contexto"]) for m, l in _lect.items()}
       == {"lector/uno": (False, ["entorno_no_visible"]), "lector/dos": (False, ["entorno_no_visible"]),
           "lector/tres": (False, ["situacion_cortada"])}, str(_lect))
+# El modelo de Gemini necesita margen para razonar en Completo.
+_lectores_encuadre = ("google/gemini-3.5-flash", "openai/gpt-6.2-sol", "openai/gpt-5.6-luna")
+_respuestas_encuadre = {m: _resp_encuadre(True, None) for m in _lectores_encuadre}
+for _modo_encuadre, _tope_gemini in (("alto", 1200), ("medio", 400)):
+    _capturas_114.clear()
+    with patch.object(V, "modelos_activos", return_value=_lectores_encuadre), \
+            patch.object(V.modos, "perfil_actual") as _perfil_encuadre, \
+            patch.object(V, "_llamar", side_effect=_llamar_encuadre(_respuestas_encuadre)):
+        _perfil_encuadre.return_value.modo = _modo_encuadre
+        _lecturas_encuadre = V._pregunta_encuadre("data:image/jpeg;base64,PRUEBA")
+    check("  encuadre conserva los votos y el límite de cada lector en " + _modo_encuadre,
+          set(_lecturas_encuadre) == set(_lectores_encuadre)
+          and {m: k["max_tokens"] for m, _, k in _capturas_114}
+          == dict(zip(_lectores_encuadre, (_tope_gemini, 400, 400))))
+
 _mapa_mixto = {"lector/uno": _resp_encuadre(True, None),
                "lector/dos": _resp_encuadre(False, "motivo_inventado"),
                "lector/tres": _resp_encuadre(False, "encuadre_demasiado_cerrado")}
