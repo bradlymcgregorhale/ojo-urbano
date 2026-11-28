@@ -75,13 +75,15 @@ class GeometriaCordon(unittest.TestCase):
     def test_una_pieza_sana_o_no_identificada_no_admite_desempate(self):
         cuarto = {'modelo': R.MODELO_DESEMPATE, 'decision': 'pieza_desplazada',
                   'prueba_fisica': 'La pieza parece corrida respecto de la vereda.'}
-        for estado, pieza in [('sano', 'cordon'), ('indeterminado', 'cordon'),
+        for estado, pieza in [('sano', 'cordon'), ('indeterminado', 'no_identificable'),
                               ('desgaste_superficial', 'cuneta_calzada')]:
             with self.subTest(estado=estado, pieza=pieza):
                 r = revision(['rotura_estructural', estado, 'rotura_estructural'])
                 r['lecturas'][1]['pieza'] = pieza
                 self.assertFalse(R.admite_desempate(r['lecturas']))
                 self.assertEqual(R.decidir(dict(r, desempate=cuarto)), 'revision')
-        r = revision(['rotura_estructural', 'diseno_funcional', 'rotura_estructural'])
-        self.assertTrue(R.admite_desempate(r['lecturas']))
-        self.assertEqual(R.decidir(dict(r, desempate=cuarto)), 'confirmado')
+        for estado in ('diseno_funcional', 'desgaste_superficial', 'indeterminado'):
+            r = revision(['rotura_estructural', estado, 'rotura_estructural'])
+            self.assertTrue(R.admite_desempate(r['lecturas']))
+            self.assertEqual(R.decidir(r), 'revision')
+            self.assertEqual(R.decidir(dict(r, desempate=cuarto)), 'confirmado')
