@@ -126,6 +126,39 @@ class Configuracion(unittest.TestCase):
                     M.liquidar_consulta(reserva, {'cost': float(reserva)})
                 self.assertEqual(M.caben_apoyos('rama_desprendida'), espera_apoyo)
 
+    def test_inventario_con_lecturas_coincidentes_y_cambio_de_tipo_de_humedos(self):
+        import prueba_completo as prueba
+
+        lateral, bilateral, secos = prueba.TIPOS
+        configurado, habitual = perfil_con_reservas(), perfiles()['prueba']
+        for perfil, contexto, primera, contenedores, decision, tipos, esperado in (
+            (configurado, '', [lateral], [lateral], [lateral], [bilateral], [lateral]),
+            (configurado, '', [bilateral, secos], [bilateral, secos], [bilateral, secos],
+             [lateral, secos], [lateral, secos]),
+            (configurado, '', [lateral, secos], [lateral, secos], [lateral, secos],
+             [bilateral, secos], [lateral, secos]),
+            (configurado, '', [lateral], [bilateral], [lateral], [bilateral], [bilateral]),
+            (configurado, '', [lateral], [lateral], [lateral], [bilateral, secos], [bilateral, secos]),
+            (configurado, '', [lateral], [lateral], [lateral], [bilateral, lateral], [bilateral, lateral]),
+            (configurado, 'Hay un contenedor.', [lateral], [lateral], [lateral], [bilateral], [bilateral]),
+            (habitual, '', [lateral], [lateral], [lateral], [bilateral], [bilateral]),
+        ):
+            with self.subTest(contexto=contexto, decision=decision, tipos=tipos, esperado=esperado):
+                por_etapa = {'inicio': primera, 'contenedores': contenedores, 'decision': decision,
+                             'tipos': tipos, 'retiros': []}
+
+                def leer(modelo, texto, vistas, etapa, *args, **opciones):
+                    return {'confirmadas': dict.fromkeys(por_etapa[etapa], 'Recipiente a la vista.'),
+                            'dudosas': {}}
+
+                with M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer):
+                    fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)),
+                        {'probabilidades': [{'key': lateral, 'score': .6}]},
+                        prueba.TIPOS, perfil.verificadores, contexto=contexto)
+                self.assertEqual(set(fuentes), set(esperado))
+                lectores = list(perfil.verificadores[:2]) if set(tipos) != set(esperado) else [perfil.verificadores[1]]
+                self.assertTrue(all(v == lectores for v in fuentes.values()))
+
     def test_venta_requiere_saldo_y_evidencia_del_producto_en_la_calle(self):
         import prueba_completo as prueba
 
