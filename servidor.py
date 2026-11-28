@@ -465,6 +465,8 @@ def _cacheable(respuesta):
         # /comparar: un veredicto que se apoyó en menos lecturas de las
         # previstas (lector o árbitro caídos) no se guarda.
         return not respuesta.get("fallo")
+    if respuesta.get("modo") == "alto" and "etapa_fallida" in (respuesta.get("analisis_limitaciones") or ()):
+        return False
     if respuesta.get("modo") == "prueba" and respuesta.get("analisis_estado") != "completo":
         return False
     if respuesta.get("modo") in ("bajo", "medio") and respuesta.get("analisis_estado") == "parcial":
