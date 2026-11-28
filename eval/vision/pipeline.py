@@ -47,6 +47,8 @@ def local_identity():
         except importlib.metadata.PackageNotFoundError:
             packages[name] = None
     return {'weights': D.digest((ROOT / 'model.joblib').read_bytes()), 'functions': R.fingerprint(functions),
+            'reciclables': [D.digest((ROOT / f).read_bytes()) for f in
+                            ('revision_reciclables.py', 'reciclables_regional.npz')],
             'packages': packages, 'threshold': os.environ.get('UMBRAL', '0.5'),
             'fold': R.V.FOLD}
 
@@ -242,6 +244,12 @@ def evaluate_prueba(case, private, identity, server, respuestas, *, ruta='clasif
                 patch.object(R.V, '_pedir_http', side_effect=contestar), ExitStack() as configuracion, \
                 ThreadPoolExecutor(max_workers=1) as pool, patch.object(server, '_pool', pool), \
                 TestClient(server.app, headers=headers) as client:
+            def reciclables_guardados(_img):
+                if type(local.get('cuerpo_reciclable')) is not bool:
+                    raise R.NotAvailable('Falta la corroboración local del cuerpo verde. Repetí la preparación local.')
+                return local['cuerpo_reciclable']
+
+            configuracion.enter_context(patch.object(server, '_corroborar_reciclables', reciclables_guardados))
             if medicion is None:
                 configuracion.enter_context(patch.object(R.V, 'api_key', return_value='reproduccion-sin-red'))
             elif (saldo := medicion.saldo_foto(case)) < C.TOPE:
@@ -618,7 +626,8 @@ def main(argv=None):
             image = server._abrir_imagen(verified_photo(args.private, case))
             prediction = server.clasificar_local(image)
             D.write_json(local_path(args.private, case, identity), {
-                'identity': identity, 'photo_sha256': case['sha256'], 'prediction': prediction})
+                'identity': identity, 'photo_sha256': case['sha256'], 'prediction': prediction,
+                'cuerpo_reciclable': server._corroborar_reciclables(image)})
             print(case['id'] + ': local prediction recorded', flush=True)
         return 0
     if args.live and not R.V.api_key():

@@ -154,6 +154,9 @@ def cargar(verificador, opciones_servidor, entorno=None):
         if modo == 'prueba':
             datos.append(hashlib.sha256((raiz / 'prueba_completo.py').read_bytes()).hexdigest())
             if reservas is not None:
+                for archivo in ('revision_reciclables.py', 'reciclables_regional.npz'):
+                    datos.append(hashlib.sha256((raiz / archivo).read_bytes()).hexdigest())
+            if reservas is not None:
                 datos.append({k: str(v.normalize()) for k, v in reservas.items()})
         version = hashlib.sha256(json.dumps(datos, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
         perfiles[modo] = Perfil(modo, modelos, arbitro, foto, confirma, especialista, version, motivo, reservas)
