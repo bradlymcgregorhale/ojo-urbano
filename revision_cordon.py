@@ -76,7 +76,7 @@ def consultar_desempate(img, lecturas):
     if decision not in DECISIONES_FISICAS or not isinstance(evidencia, str) or not evidencia.strip():
         raise ValueError('Desempate sin evidencia física del cordón')
     resultado = {'modelo': MODELO_DESEMPATE, 'decision': decision, 'prueba_fisica': evidencia.strip()[:500]}
-    if decision == 'pieza_desplazada':
+    if decision == 'pieza_desplazada' and admite_desempate(lecturas):
         resultado['union'] = consultar_union(vistas, lecturas)
     return resultado
 
@@ -90,7 +90,7 @@ def interpretar(valor):
     return {k: valor[k].strip()[:500] for k in ('estado', 'pieza', 'evidencia')}
 
 
-def consultar(img):
+def consultar(img, *, omision=False):
     import verificador as V
     modelos = V.modelos_dirigidos(MODELOS)
     if len(set(modelos)) != 3:
@@ -119,7 +119,8 @@ def consultar(img):
     resultados = V._map_modelos(modelos, uno)
     lecturas = [dict(modelo=m, **v) for m, v in zip(modelos, resultados) if v is not V._FALLO_MODELO]
     revision = {'lecturas': lecturas, 'fallo': len(lecturas) != 3}
-    if (not revision['fallo'] and admite_desempate(lecturas)
+    requiere_prueba = admite_desempate(lecturas) or (omision and roturas_del_cordon(lecturas) == 3)
+    if (not revision['fallo'] and requiere_prueba
             and MODELO_DESEMPATE not in modelos and MODELO_DESEMPATE in V.modelos_activos()):
         try:
             revision['desempate'] = consultar_desempate(img, lecturas)
@@ -159,11 +160,29 @@ def decidir(revision):
     return 'revision'
 
 
-def aplicar(salida, revision):
+def aplicar(salida, revision, *, posible=None):
     r = copy.deepcopy(salida)
     estado = decidir(revision)
     veri = r.setdefault('detalle', {}).setdefault('verificacion', {})
+    prueba = revision.get('desempate') or {}
+    if posible and estado == 'confirmado' and not (
+            prueba.get('modelo') == MODELO_DESEMPATE and not prueba.get('fallo')
+            and all(v.get('modelo') != MODELO_DESEMPATE for v in revision['lecturas'])
+            and prueba.get('decision') == 'seccion_perdida'
+            and isinstance(prueba.get('prueba_fisica'), str) and prueba['prueba_fisica'].strip()):
+        estado = 'revision'
     veri['revision_cordon'] = dict(copy.deepcopy(revision), estado=estado)
+    if posible:
+        veri['revision_cordon']['revisada_desde_posibles'] = True
+    if posible and estado == 'confirmado':
+        fuentes = [v['modelo'] for v in revision['lecturas']
+                   if v['estado'] == 'rotura_estructural' and v['pieza'] == 'cordon']
+        r['problemas'].append({'key': KEY, 'nombre': posible['nombre'], 'origen': 'foto',
+                               'fuentes': [*fuentes, MODELO_DESEMPATE], 'gravedad': None})
+        r['posibles'] = [p for p in r['posibles'] if p['key'] != KEY]
+        r['en_duda'] = [k for k in r.get('en_duda') or [] if k != KEY]
+        r['descripcion'] = 'Hallazgos confirmados: ' + ', '.join(p.get('nombre') or p['key']
+                                                                 for p in r['problemas']) + '.'
     if estado == 'confirmado':
         return r
     anteriores = [c for c in r.get('problemas') or [] if c.get('key') == KEY]
@@ -193,11 +212,24 @@ def revisar(img, salida):
     import modos_analisis as modos
     perfil = modos.perfil_actual()
     veri = (salida.get('detalle') or {}).get('verificacion') or {}
-    if (veri.get('activa') is not True or not perfil or perfil.modo != 'alto' or salida.get('foto_valida') is False
-            or not any(c.get('key') == KEY and c.get('origen') != 'contexto_vecinal'
-                       for c in salida.get('problemas') or [])):
+    if (veri.get('activa') is not True or not perfil or perfil.modo != 'alto'
+            or salida.get('foto_valida') is False):
         return salida
-    revision = consultar(img)
+    problemas = salida.get('problemas') or []
+    cordones = [p for p in problemas if p.get('key') == KEY]
+    posible = None
+    if not any(p.get('origen') != 'contexto_vecinal' for p in cordones):
+        if cordones or not any(p.get('key') == 'retiro_escombros'
+                               and p.get('origen') != 'contexto_vecinal'
+                               and set(p.get('fuentes') or []) - {'modelo_local'} for p in problemas):
+            return salida
+        posible = next((p for p in salida.get('posibles') or []
+                        if p.get('key') == KEY and p.get('origen') == 'foto'), None)
+        if not posible:
+            return salida
+    revision = consultar(img, omision=True) if posible else consultar(img)
     if revision.get('fallo'):
         modos.fallo('cordon_geometria')
+    if posible:
+        return aplicar(salida, revision, posible=posible)
     return aplicar(salida, revision)
