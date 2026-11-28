@@ -146,6 +146,23 @@ class PoliticaTest(unittest.TestCase):
         contextual = P.aplicar(r, revision, self.cats)
         self.assertIn(P.KEY, [c['key'] for c in contextual['problemas']])
 
+    def test_lectores_que_luego_declaran_material_oculto_no_confirman_la_pila(self):
+        r, revision = self.opacas([categoria(), categoria('retiro_muebles'), categoria('recoleccion')])
+        revision['revisiones'][0]['residuos_comunes_independientes'] = 'si'
+        revision['revisiones'].append(dict(revision['revisiones'][1], modelo='m3'))
+        for v in r['detalle']['verificacion']['verificadores']:
+            v['categorias'].append(dict(key=P.KEY, evidencia='Sacos de materiales con forma propia.'))
+        nuevo = P.aplicar(r, revision, self.cats)
+        self.assertIn(P.KEY, nuevo['en_duda'])
+        self.assertEqual([p['key'] for p in nuevo['problemas']], ['retiro_muebles', 'recoleccion'])
+        for campo, valor in [('material', 'escombros_visible'), ('modelo', 'otro')]:
+            copia = copy.deepcopy(revision)
+            copia['revisiones'][0][campo] = valor
+            self.assertIn(P.KEY, [p['key'] for p in P.aplicar(r, copia, self.cats)['problemas']])
+
+        r['detalle']['verificacion']['segunda_mirada'] = {'confirmaron': [{'modelo': 'm4', 'evidencia': 'Ladrillos partidos.'}]}
+        self.assertIn(P.KEY, [p['key'] for p in P.aplicar(r, revision, self.cats)['problemas']])
+
     def test_bolsas_opacas_no_confirmadas_por_material_no_conservan_promocion_local(self):
         r, revision = self.opacas([dict(categoria(), reclasificado_por='modelo_local')])
         r['posibles'] = [categoria('recoleccion')]
