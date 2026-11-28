@@ -155,10 +155,18 @@ class PoliticaTest(unittest.TestCase):
         nuevo = P.aplicar(r, revision, self.cats)
         self.assertIn(P.KEY, nuevo['en_duda'])
         self.assertEqual([p['key'] for p in nuevo['problemas']], ['retiro_muebles', 'recoleccion'])
-        for campo, valor in [('material', 'escombros_visible'), ('modelo', 'otro')]:
-            copia = copy.deepcopy(revision)
-            copia['revisiones'][0][campo] = valor
-            self.assertIn(P.KEY, [p['key'] for p in P.aplicar(r, copia, self.cats)['problemas']])
+        copia = copy.deepcopy(revision)
+        copia['revisiones'][0]['material'] = 'escombros_visible'
+        self.assertIn(P.KEY, [p['key'] for p in P.aplicar(r, copia, self.cats)['problemas']])
+        copia = copy.deepcopy(revision)
+        copia['revisiones'] = copia['revisiones'][1:]
+        copia['fallo'] = True
+        copia['registro_publico'] = {'participantes': [{'modelo': 'm1', 'estado': 'sin_respuesta_valida'}]}
+        self.assertIn(P.KEY, P.aplicar(r, copia, self.cats)['en_duda'])
+        independiente = copy.deepcopy(r)
+        independiente['detalle']['verificacion']['verificadores'].append({
+            'modelo': 'm4', 'ok': True, 'categorias': [{'key': P.KEY, 'evidencia': 'Ladrillos partidos.'}]})
+        self.assertIn(P.KEY, [p['key'] for p in P.aplicar(independiente, copia, self.cats)['problemas']])
 
         r['detalle']['verificacion']['segunda_mirada'] = {'confirmaron': [{'modelo': 'm4', 'evidencia': 'Ladrillos partidos.'}]}
         self.assertIn(P.KEY, [p['key'] for p in P.aplicar(r, revision, self.cats)['problemas']])
