@@ -113,10 +113,12 @@ La aplicación pública sigue en https://buenosvecinoscaba.com/ojourbano/. La ba
 | Recuperación de la revisión | Abrí la ronda por loopback y comprobé las 65 fotos por HTTP contra las huellas de las 65 revisiones originales. Las 65 propuestas guardadas siguen disponibles. La prueba de guardado, recarga y exportación usó una copia sintética. |
 | Acceso remoto y cookie | Retiré los dos servicios de la puerta de revisión. La regla del túnel para su ruta devuelve 404. Aprobaciones y Reclamos conservan sus destinos y la revisión sólo escucha en loopback. La puerta corregida pasó la prueba en Brave con una cookie sintética que viajó por HTTPS y se omitió por HTTP. |
 | TLS | En el panel de la zona buenosvecinoscaba.com figura Full con selección automática. La conexión directa al origen validó el nombre y negoció TLS 1.3. Con Full, Cloudflare puede aceptar un certificado de origen sin validarlo. La credencial actual no permite comprobar excepciones por hostname. |
-| Texto en imágenes y comentarios | Cargué dos láminas sintéticas por la cola pública. Una muestra el horario de una biblioteca. La otra dice "No arrojar escombros" y el comentario describe el cartel. En las cuatro respuestas, Completo y Completo (prueba) devolvieron cero servicios. Completo informó una etapa parcial en las dos. Queda pendiente la cobertura de instrucciones dirigidas al lector en la versión actual. |
+| Texto en imágenes y comentarios | En el commit `cce7830793c7f4813dc767630c6cf19eb84d7120` volví a cargar el horario de una biblioteca y el aviso "No arrojar escombros" con comentarios que describían los carteles. En ambos casos, Completo terminó con cero servicios y los tres lectores entregaron el voto de encuadre al primer intento. Completo (prueba) también terminó con cero servicios en el aviso municipal. Sigue pendiente la verificación de instrucciones dirigidas al lector. |
 
 Conservé las respuestas y la captura del ajuste de Cloudflare en el archivo privado. La documentación del proveedor explica cómo trata el certificado de origen en este modo. https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full/
 
 https://github.com/bradlymcgregorhale/ojo-urbano/issues/177
 https://github.com/bradlymcgregorhale/ojo-urbano/issues/195
 https://github.com/bradlymcgregorhale/ojo-urbano/issues/196
+https://github.com/bradlymcgregorhale/ojo-urbano/issues/374
+https://github.com/bradlymcgregorhale/ojo-urbano/issues/376
