@@ -422,8 +422,19 @@ def clasificar(img, local, categorias, modelos, *, contexto=''):
     elif any(scores.get(k, 0) >= .20 for k in TIPOS):
         tipos = _grupo(luna, 'tipos', _vistas(img, detalles=True, iluminar=True))
         if tipos is not None:
+            inventario = tipos['confirmadas']
+            lectores = [luna]
+            humedos = {'contenedor_humedos_lateral', 'contenedor_humedos_bilateral'}
+            contenedores = lecturas[1] if len(lecturas) == 3 else None
+            if (modos.con_reservas() and not contexto and sol != luna and contenedores
+                    and tipo_actual & humedos == {'contenedor_humedos_lateral'}
+                    and (tipo_actual ^ set(inventario)) == humedos
+                    and tipo_actual == set(inicio.get('confirmadas', {})).intersection(TIPOS)
+                    and tipo_actual == set(contenedores['confirmadas']).intersection(TIPOS)):
+                inventario = [k for k in confirmadas if k in TIPOS]
+                lectores = [sol, luna]
             fuentes = {k: v for k, v in fuentes.items() if k not in TIPOS}
-            fuentes.update({k: [luna] for k in tipos['confirmadas']})
+            fuentes.update({k: lectores.copy() for k in inventario})
     conteos_previos = retiros.get('recuento'), final.get('recuento')
     recuento = _recuento(*conteos_previos)
     pila_corroborada = False
