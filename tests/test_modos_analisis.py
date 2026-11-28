@@ -159,6 +159,39 @@ class Configuracion(unittest.TestCase):
                 lectores = list(perfil.verificadores[:2]) if set(tipos) != set(esperado) else [perfil.verificadores[1]]
                 self.assertTrue(all(v == lectores for v in fuentes.values()))
 
+    def test_inventario_corroborado_por_la_foto_y_el_modelo_local(self):
+        import prueba_completo as prueba
+
+        lateral, bilateral, secos = prueba.TIPOS
+        perfil = perfiles()['prueba']
+        for decision, recipientes, local, ultima, contexto, conservar in (
+            ([lateral, secos], [secos, lateral], [lateral, secos], [bilateral], '', True),
+            ([], [], ['recoleccion'], [bilateral], '', True),
+            ([], [], [], [bilateral], '', False),
+            ([secos], [secos], [lateral, secos], [bilateral], '', False),
+            ([secos], [], [secos], [bilateral], '', False),
+            ([secos], None, [secos], [bilateral], '', False),
+            ([secos], [secos], [secos], [bilateral], 'Hay un contenedor.', False),
+            ([secos], [secos], [secos], [secos], '', False),
+        ):
+            with self.subTest(decision=decision, recipientes=recipientes, local=local, contexto=contexto):
+                etapas = {'inicio': [], 'retiros': [], 'decision': decision, 'tipos': ultima,
+                          'contenedores': recipientes}
+
+                def leer(modelo, texto, vistas, etapa, *args, **opciones):
+                    if etapas[etapa] is None:
+                        return None
+                    return {'confirmadas': dict.fromkeys(etapas[etapa], 'Recipiente a la vista.'), 'dudosas': {}}
+
+                datos = {'probabilidades': [{'key': secos, 'score': .6}],
+                         'predichas': [{'key': k} for k in local]}
+                with M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer):
+                    fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)), datos,
+                                                      prueba.TIPOS, perfil.verificadores, contexto=contexto)
+                sol, luna, _ = perfil.verificadores
+                lectores = [sol, luna, 'modelo_local'] if conservar else [luna]
+                self.assertEqual(fuentes, dict.fromkeys(decision if conservar else ultima, lectores))
+
     def test_venta_requiere_saldo_y_evidencia_del_producto_en_la_calle(self):
         import prueba_completo as prueba
 
