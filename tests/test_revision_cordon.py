@@ -98,3 +98,34 @@ class GeometriaCordon(unittest.TestCase):
             self.assertTrue(R.admite_desempate(r['lecturas']))
             self.assertEqual(R.decidir(r), 'revision')
             self.assertEqual(R.decidir(dict(r, desempate=cuarto)), 'confirmado')
+
+    def test_solo_una_seccion_perdida_corrobora_el_cordon_posible_junto_a_una_pila(self):
+        pila = {'key': 'retiro_escombros', 'nombre': 'Escombros', 'gravedad': 2, 'fuentes': ['prueba/a']}
+        posible = {'key': R.KEY, 'nombre': 'Cordón', 'origen': 'foto', 'arbitro': 'rechazar'}
+        original = {'problemas': [pila], 'posibles': [posible], 'en_duda': [R.KEY],
+                    'detalle': {'verificacion': {'activa': True}}, 'descripcion': 'Escombros.'}
+        perfil = M.Perfil('alto', R.MODELOS, '', False, False, False, 'prueba')
+        for decision in ['seccion_perdida', 'pieza_desplazada', 'sin_obra', 'indeterminado', None]:
+            prueba = {'modelo': R.MODELO_DESEMPATE, 'prueba_fisica': 'Falta la cara frontal.', 'decision': decision}
+            lecturas = revision(['rotura_estructural'] * 3, desempate=prueba)
+            with self.subTest(decision=decision), M.usar(perfil), patch.object(R, 'consultar', return_value=lecturas) as red:
+                salida = R.revisar(None, original)
+                red.assert_called_once_with(None, omision=True)
+                self.assertEqual(salida['problemas'][0], pila)
+                if decision == 'seccion_perdida':
+                    self.assertEqual(salida['problemas'][1]['key'], R.KEY)
+                    self.assertEqual(salida['problemas'][1]['fuentes'], [*R.MODELOS, R.MODELO_DESEMPATE])
+                    self.assertEqual((salida['posibles'], salida['en_duda']), ([], []))
+                else:
+                    self.assertEqual(salida['problemas'], [pila])
+                    self.assertEqual(salida['posibles'], [posible])
+        self.assertEqual(original['problemas'], [pila])
+        for problemas, posibles in [([], [posible]), ([pila], []),
+                                   ([dict(pila, origen='contexto_vecinal')], [posible]),
+                                   ([dict(pila, fuentes=['modelo_local'])], [posible]),
+                                   ([pila, dict(posible, origen='contexto_vecinal')], [posible]),
+                                   ([pila], [dict(posible, origen='contexto_vecinal')])]:
+            with M.usar(perfil), patch.object(R, 'consultar') as red:
+                caso = dict(original, problemas=problemas, posibles=posibles)
+                self.assertIs(R.revisar(None, caso), caso)
+                red.assert_not_called()
