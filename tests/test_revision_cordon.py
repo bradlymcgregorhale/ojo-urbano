@@ -72,6 +72,17 @@ class GeometriaCordon(unittest.TestCase):
         base['lecturas'][0]['pieza'] = 'vereda'
         self.assertEqual(R.decidir(dict(base, desempate=cuarto)), 'revision')
 
+    def test_la_junta_posterior_no_confirma_desplazamiento(self):
+        base = revision(['rotura_estructural', 'desgaste_superficial', 'rotura_estructural'])
+        cuarto = {'modelo': R.MODELO_DESEMPATE, 'decision': 'pieza_desplazada',
+                  'prueba_fisica': 'Pieza inclinada junto a la vereda.'}
+        for union, estado in [('dorso_con_vereda', 'revision'), ('frente_continuo', 'revision'),
+                              ('no_se_distingue', 'confirmado'),
+                              ('extremos_de_dos_tramos_desalineados', 'confirmado')]:
+            with self.subTest(union=union):
+                lectura = dict(cuarto, union={'union_visible': union})
+                self.assertEqual(R.decidir(dict(base, desempate=lectura)), estado)
+
     def test_una_pieza_sana_o_no_identificada_no_admite_desempate(self):
         cuarto = {'modelo': R.MODELO_DESEMPATE, 'decision': 'pieza_desplazada',
                   'prueba_fisica': 'La pieza parece corrida respecto de la vereda.'}
