@@ -194,19 +194,20 @@ def _escombros_visibles_sin_corroborar(salida, revision):
     return positivos[0]['modelo']
 
 
-def _bolsas_opacas_sin_material(revision):
-    """El alcance apto no demuestra qué hay dentro de las bolsas (#47)."""
-    if (revision.get('estado') != 'apto' or revision.get('fallo')
+def _lectores_de_bolsas_opacas(revision):
+    """Lectores que revisaron el material y sólo identificaron bolsas opacas."""
+    if (revision.get('estado') != 'apto'
             or revision.get('afirmacion_explicita') or revision.get('contexto_resuelve')):
-        return False
+        return set()
     lecturas = revision.get('revisiones') or []
     modelos = {v.get('modelo') for v in lecturas if v.get('modelo')}
-    return len(modelos) >= 2 and len(modelos) == len(lecturas) and all(
-        v.get('ubicacion') == 'publica'
-        and v.get('material') == 'oculto_o_ambiguo'
-        and v.get('hay_bolsas_opacas_o_parciales') == 'si'
-        and v.get('afirmacion_vecinal') == 'no_menciona'
-        for v in lecturas)
+    if len(modelos) < 2 or len(modelos) != len(lecturas) or not all(
+            v.get('ubicacion') == 'publica'
+            and v.get('material') == 'oculto_o_ambiguo'
+            and v.get('hay_bolsas_opacas_o_parciales') == 'si'
+            and v.get('afirmacion_vecinal') == 'no_menciona' for v in lecturas):
+        return set()
+    return modelos
 
 
 def _sin_recoleccion_independiente(salida, revision):
@@ -476,22 +477,28 @@ def aplicar(salida, revision, categorias):
                 veri.setdefault('fuentes_en_duda', {})['recoleccion'] = list(reco[0]['fuentes'])
         otros = [c['nombre'] for c in r['problemas']]
         r['descripcion'] = motivo + (" Otros hallazgos: " + "; ".join(otros) + "." if otros else "")
-    consenso_opaco = _bolsas_opacas_sin_material(revision)
-    lectores_opacos = {v['modelo'] for v in revision['revisiones']} if consenso_opaco else set()
+    lectores_opacos = _lectores_de_bolsas_opacas(revision)
+    consenso_opaco = bool(lectores_opacos and not revision.get('fallo'))
 
     def sin_respaldo_material(c):
         if not es_escombros(c):
             return False
         if c.get('reclasificado_por') == 'modelo_local':
             return True
-        if not consenso_opaco:
+        if not lectores_opacos:
             return False
         previos = _respaldo_visual(salida, c.get('key'))
-        # Si quienes vieron obra después declaran el material oculto, sus
-        # primeras impresiones no son una confirmación independiente.
-        return (len(previos) < 2 or
-                (len(lectores_opacos) >= 3 and previos <= lectores_opacos and not c.get('segunda_mirada')
-                 and not (veri.get('segunda_mirada') or {}).get('confirmaron')))
+        if consenso_opaco and len(previos) < 2:
+            return True
+        # Una lectura ausente no confirma el material. Sólo cuentan como
+        # respaldo las fuentes que no retiraron su identificación al revisarla.
+        participantes = (revision.get('registro_publico') or {}).get('participantes') or []
+        faltantes = {v['modelo'] for v in participantes if v.get('modelo') and v.get('estado') == 'sin_respuesta_valida'}
+        sin_confirmacion = ((len(lectores_opacos) >= 3 and previos <= lectores_opacos) or
+                            (revision.get('fallo') and bool(faltantes - lectores_opacos)
+                             and bool(previos & lectores_opacos) and len(previos - lectores_opacos) < 2))
+        return (sin_confirmacion
+                and not c.get('segunda_mirada') and not (veri.get('segunda_mirada') or {}).get('confirmaron'))
 
     material_oculto = (candidato and not contextual
         and revision.get('material_visible_confirmado') is not True
