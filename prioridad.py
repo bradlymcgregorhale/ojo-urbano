@@ -65,6 +65,19 @@ def _propuestas_completas(verificadores):
     return propuestas
 
 
+def _evidencia_cordon(publica):
+    revision = publica.get('revision_cordon') or {}
+    if revision.get('estado') != 'confirmado' or revision.get('fallo'):
+        return []
+    desempate = revision.get('desempate') or {}
+    if not desempate.get('fallo') and desempate.get('decision') in ('pieza_desplazada', 'seccion_perdida'):
+        pruebas = [desempate.get('prueba_fisica')]
+    else:
+        pruebas = [v.get('evidencia') for v in revision.get('lecturas') or []
+                   if v.get('estado') == 'rotura_estructural' and v.get('pieza') == 'cordon']
+    return sorted({p.strip() for p in pruebas if isinstance(p, str) and p.strip()})
+
+
 def armar_candidatos(publica, verificadores, catalogo=None):
     catalogo = catalogo or {}
     candidatos = []
@@ -90,6 +103,8 @@ def armar_candidatos(publica, verificadores, catalogo=None):
             'nombre': nombre if isinstance(nombre, str) and nombre.strip() else key,
             'observaciones': observaciones,
         })
+        if key == 'reparacion_cordon' and (pruebas := _evidencia_cordon(publica)):
+            candidatos[-1]['evidencia_estructural'] = pruebas
     return candidatos
 
 
@@ -106,7 +121,9 @@ def requiere_comparacion(publica, verificadores):
         return False
     valores = {(p.get('key'), p.get('criterio')) for p in propuestas}
     if len(valores) == 1:
-        return False
+        key, criterio = next(iter(valores))
+        return (criterio == 'escena' and key in {'barrido', 'recoleccion'} and key in confirmados
+                and 'reparacion_cordon' in confirmados and bool(_evidencia_cordon(publica)))
     return any(p.get('key') in confirmados for p in propuestas)
 
 
@@ -159,7 +176,7 @@ def seleccionar(publica, verificadores, comparacion=None):
             or len(propuestas) != len(verificadores)):
         return pendiente
     valores = {(p['key'], p['criterio']) for p in propuestas}
-    if len(valores) == 1:
+    if len(valores) == 1 and (comparacion is None or not requiere_comparacion(publica, verificadores)):
         key, criterio = next(iter(valores))
         if key not in confirmados:
             return pendiente

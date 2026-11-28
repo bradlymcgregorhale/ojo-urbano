@@ -63,6 +63,7 @@ import prioridad
 from prompts import EVALUACION_FOTO, PRIORIDAD
 
 from prompts import (
+    PRIORIDAD_DANO_CONFIRMADO,
     REGLA_SUBTIPO_HUMEDOS,
     _RUBRICA_KEYS,
     _RUBRICA,
@@ -1407,9 +1408,12 @@ def comparar_prioridad(img, candidatos):
     """Una lectura dirigida de prioridad, no un cuarto verificador."""
     if not candidatos or not MODELO_PRIORIDAD_COMPARACION:
         return None
+    consigna = _PROMPT_PRIORIDAD_COMPARACION
+    if any(c.get('evidencia_estructural') for c in candidatos):
+        consigna += "\n\n" + PRIORIDAD_DANO_CONFIRMADO
     data_url = _imagen_data_url(img, lado=LADO_SEGUNDA_MIRADA)
     contenido = _llamar(MODELO_PRIORIDAD_COMPARACION, [
-        {"role": "system", "content": _PROMPT_PRIORIDAD_COMPARACION},
+        {"role": "system", "content": consigna},
         {"role": "user", "content": [
             {"type": "text", "text": "Intervenciones finales y observaciones guardadas: "
              + json.dumps(candidatos, ensure_ascii=False)},

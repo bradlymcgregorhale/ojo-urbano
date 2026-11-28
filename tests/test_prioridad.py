@@ -133,6 +133,30 @@ class PrioridadTest(unittest.TestCase):
         r['evaluacion_foto'] = {'rechazada': True}
         self.assertEqual(P.seleccionar(r, [])['estado'], 'no_aplica')
 
+    def test_cordon_confirmado_despues_de_un_consenso_de_barrido(self):
+        prueba = 'La cara del bloque está desplazada hacia la calle.'
+        revision = {'estado': 'confirmado', 'desempate': {
+            'decision': 'pieza_desplazada', 'prueba_fisica': prueba}}
+        foto = {'problemas': [{'key': 'barrido'}, {'key': 'reparacion_cordon'}],
+                'revision_cordon': revision}
+        lecturas = [{'ok': True, 'modelo': m, 'prioridad_propuesta': {
+            'key': 'barrido', 'criterio': 'escena'}} for m in ('a', 'b')]
+        self.assertTrue(P.requiere_comparacion(foto, lecturas))
+        candidatos = P.armar_candidatos(foto, lecturas)
+        self.assertEqual(candidatos[1]['evidencia_estructural'], [prueba])
+        self.assertNotIn('evidencia_estructural', candidatos[0])
+        for principal in ('barrido', 'reparacion_cordon', None):
+            elegido = P.seleccionar(foto, lecturas, lambda _: {'key': principal})
+            self.assertEqual(elegido['key'], principal)
+        self.assertEqual(P.seleccionar(foto, lecturas)['key'], 'barrido')
+        for estado in ('sin_rotura', 'revision'):
+            self.assertFalse(P.requiere_comparacion(dict(foto, revision_cordon={
+                **revision, 'estado': estado}), lecturas))
+        for lectura in lecturas:
+            lectura['prioridad_propuesta']['criterio'] = 'pedido_explicito'
+        self.assertFalse(P.requiere_comparacion(foto, lecturas))
+        self.assertEqual(P.seleccionar(foto, lecturas)['key'], 'barrido')
+
     def test_consenso_no_altera_gravedad_secundarios_o_predominante(self):
         r = {'problemas': [{'key': 'retiro_poda', 'gravedad': 2}, {'key': 'recoleccion', 'gravedad': 3}],
              'predominante': 'recoleccion'}

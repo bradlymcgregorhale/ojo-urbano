@@ -995,6 +995,7 @@ def procesar(datos, contexto, verificar):
         veri_actual = dict((salida.get("detalle") or {}).get("verificacion") or {})
         lecturas = veri_actual.get("verificadores") or []
         previa = evaluacion_foto.aplicar({"problemas": list(salida.get("problemas") or [])}, lecturas)
+        previa['revision_cordon'] = veri_actual.get('revision_cordon')
         if verificador.MODELO_PRIORIDAD_COMPARACION and prioridad.requiere_comparacion(previa, lecturas):
             try:
                 candidatos = prioridad.armar_candidatos(previa, lecturas, CATEGORIAS)

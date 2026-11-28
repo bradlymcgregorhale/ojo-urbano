@@ -71,6 +71,7 @@ _RUBRICA = (
 
 EVALUACION_FOTO = cargar_prompt('compartidos/evaluacion_foto')
 PRIORIDAD = cargar_prompt('compartidos/prioridad')
+PRIORIDAD_DANO_CONFIRMADO = cargar_prompt('compartidos/prioridad_dano_confirmado')
 PRIORIDAD_COMPARACION = cargar_prompt('compartidos/prioridad_comparacion')
 OBSERVACIONES_HIGIENE = cargar_prompt('compartidos/observaciones_higiene')
 
