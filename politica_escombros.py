@@ -477,9 +477,22 @@ def aplicar(salida, revision, categorias):
         otros = [c['nombre'] for c in r['problemas']]
         r['descripcion'] = motivo + (" Otros hallazgos: " + "; ".join(otros) + "." if otros else "")
     consenso_opaco = _bolsas_opacas_sin_material(revision)
+    lectores_opacos = {v['modelo'] for v in revision['revisiones']} if consenso_opaco else set()
+
     def sin_respaldo_material(c):
-        return es_escombros(c) and (c.get('reclasificado_por') == 'modelo_local'
-            or (consenso_opaco and len(_respaldo_visual(salida, c.get('key'))) < 2))
+        if not es_escombros(c):
+            return False
+        if c.get('reclasificado_por') == 'modelo_local':
+            return True
+        if not consenso_opaco:
+            return False
+        previos = _respaldo_visual(salida, c.get('key'))
+        # Si quienes vieron obra después declaran el material oculto, sus
+        # primeras impresiones no son una confirmación independiente.
+        return (len(previos) < 2 or
+                (len(lectores_opacos) >= 3 and previos <= lectores_opacos and not c.get('segunda_mirada')
+                 and not (veri.get('segunda_mirada') or {}).get('confirmaron')))
+
     material_oculto = (candidato and not contextual
         and revision.get('material_visible_confirmado') is not True
         and any(sin_respaldo_material(c) for c in r['problemas']))
