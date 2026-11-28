@@ -61,6 +61,49 @@ def consultar_union(vistas, lecturas):
     return {'union_visible': r['union_visible'], 'ubicacion_y_superficies': evidencia.strip()[:500]}
 
 
+def consultar_frente(img):
+    import verificador as V
+
+    def lectura(etapa, campos, vistas):
+        esquema = {'type': 'object', 'properties': campos, 'required': list(campos),
+                   'additionalProperties': False}
+        mensajes = [{'role': 'system', 'content': cargar_prompt('dirigidos/' + etapa)},
+                    {'role': 'user', 'content': [
+                        {'type': 'image_url', 'image_url': {'url': V._imagen_data_url(im, lado=lado)}}
+                        for im, lado in vistas]}]
+        return V._extraer_json(V._llamar(MODELO_DESEMPATE, mensajes, max_tokens=750, intentos=1,
+                                         etapa=etapa, esquema=esquema, esfuerzo='low'))
+
+    relaciones = ('cano_suelto_delante_del_indicio', 'boca_del_cordon', 'cano_expuesto_por_rotura',
+                  'sin_cano_suelto_delante', 'indeterminado')
+    posicion = lectura('cordon_objeto_delante', {
+        'relacion': {'type': 'string', 'enum': list(relaciones)}, 'rasgo': {'type': 'string'},
+        'recuadro': {'type': 'array', 'items': {'type': 'integer'}}}, [(img, 1280)])
+    if not isinstance(posicion, dict) or posicion.get('relacion') not in relaciones:
+        raise ValueError('Falta la posición del caño respecto del cordón')
+    if posicion['relacion'] != 'cano_suelto_delante_del_indicio':
+        return None
+    caja = posicion.get('recuadro')
+    if (not isinstance(caja, list) or len(caja) != 4 or any(type(n) is not int for n in caja)
+            or not 0 <= caja[0] < caja[2] <= 1000 or not 0 <= caja[1] < caja[3] <= 1000
+            or not isinstance(posicion.get('rasgo'), str) or not posicion['rasgo'].strip()):
+        raise ValueError('No se pudo ubicar el frente del cordón junto al caño')
+    x, y, derecha, abajo = (n / 1000 for n in caja)
+    mx, my = max(.05, .60 * (derecha - x)), max(.05, .60 * (abajo - y))
+    ancho, alto = img.size
+    recorte = img.crop((max(0, int((x - mx) * ancho)), max(0, int((y - my) * alto)),
+                        min(ancho, int((derecha + mx) * ancho)), min(alto, int((abajo + my) * alto))))
+    estados = ('tramo_fuera_de_asiento', 'cuerpo_faltante', 'superficie_o_junta', 'no_evaluable')
+    frente = lectura('cordon_frente_independiente', {
+        'apoyo_y_bordes': {'type': 'string'}, 'evaluacion': {'type': 'string', 'enum': list(estados)}},
+        [(img, 900), (recorte, 1400)])
+    if (not isinstance(frente, dict) or frente.get('evaluacion') not in estados
+            or not isinstance(frente.get('apoyo_y_bordes'), str) or not frente['apoyo_y_bordes'].strip()):
+        raise ValueError('Falta la lectura del frente del cordón')
+    return {'modelo': MODELO_DESEMPATE, 'recuadro': caja, 'rasgo': posicion['rasgo'].strip()[:500],
+            'evaluacion': frente['evaluacion'], 'evidencia': frente['apoyo_y_bordes'].strip()[:500]}
+
+
 def consultar_desempate(img, lecturas):
     import verificador as V
     ancho, alto = img.size
@@ -127,6 +170,16 @@ def consultar(img, *, omision=False):
         except Exception:
             modos.fallo('cordon_desempate')
             revision['desempate'] = {'modelo': MODELO_DESEMPATE, 'fallo': True}
+    if (not omision and MODELO_DESEMPATE not in modelos and MODELO_DESEMPATE in V.modelos_activos()
+            and (revision.get('desempate') or {}).get('decision') != 'seccion_perdida'
+            and decidir(revision) == 'confirmado'):
+        try:
+            frente = consultar_frente(img)
+            if frente is not None:
+                revision['frente_junto_al_cano'] = frente
+        except Exception:
+            modos.fallo('cordon_frente_independiente')
+            revision['frente_junto_al_cano'] = {'fallo': True}
     return revision
 
 
@@ -143,6 +196,11 @@ def decidir(revision):
         return 'revision'
     roturas = roturas_del_cordon(lecturas)
     desempate = revision.get('desempate') or {}
+    frente = revision.get('frente_junto_al_cano') or {}
+    if (frente.get('modelo') == MODELO_DESEMPATE and frente.get('evaluacion') == 'superficie_o_junta'
+            and not frente.get('fallo') and isinstance(frente.get('evidencia'), str) and frente['evidencia'].strip()
+            and desempate.get('decision') != 'seccion_perdida'):
+        return 'revision'
     if roturas == 3:
         return 'confirmado'
     # Una abertura detrás de la pieza no corrobora que se haya desplazado hacia la calle.
