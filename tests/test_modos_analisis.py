@@ -39,6 +39,32 @@ def perfiles():
 
 
 class Configuracion(unittest.TestCase):
+    def test_poda_revisa_las_bolsas_en_la_decision_existente(self):
+        import prueba_completo as prueba
+
+        for indicio, comentario, revisar in (('bolsas cerradas', '', True),
+                                             ('un objeto blanco', '', False),
+                                             ('bolsas cerradas', 'Es material de obra', False)):
+            with self.subTest(indicio=indicio, comentario=comentario):
+                etapas = []
+
+                def responder(modelo, mensajes, **opciones):
+                    etapa = opciones['etapa']
+                    etapas.append(etapa)
+                    poda = {'key': 'retiro_poda', 'evidencia': 'Ramas cortadas apiladas en la vereda.'}
+                    dudas = [{'key': 'recoleccion', 'evidencia': indicio}] if etapa == 'prueba_inicio' else []
+                    if etapa == 'prueba_decision':
+                        self.assertEqual('En esta escena distinguí las ramas sueltas' in mensajes[0]['content'],
+                                         revisar)
+                    return json.dumps({'confirmadas': [poda], 'dudosas': dudas, 'pedidos': []})
+
+                with patch.object(V, '_llamar', side_effect=responder):
+                    fuentes, _, _ = prueba.clasificar(
+                        Image.new('RGB', (20, 20)), {}, ('retiro_poda', 'recoleccion'),
+                        ('t/decision', 't/dirigidos', 't/alcance'), contexto=comentario)
+                self.assertEqual(set(fuentes), {'retiro_poda'})
+                self.assertCountEqual(etapas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision'])
+
     def test_senal_de_opacidad_no_requiere_una_frase_del_lector(self):
         from prueba_completo import _excluir_indicios_insuficientes
         for evidencia, pendiente in (('Bolsas negras junto al contenedor.', True),

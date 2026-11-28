@@ -255,6 +255,20 @@ def _venta_en_la_calle(modelo, vistas):
     return None
 
 
+def _revisar_bolsas_en_decision(lecturas):
+    if not all(lecturas):
+        return False
+    retiros, inicio = lecturas[0], lecturas[-1]
+    if ('retiro_poda' not in retiros['confirmadas'] or 'retiro_poda' not in inicio['confirmadas']
+            or retiros.get('solo_residuos_del_bolson') is True):
+        return False
+    if any({'retiro_escombros', 'situacion_calle'}.intersection(lectura[estado])
+           for lectura in lecturas for estado in ESTADOS_LECTURA):
+        return False
+    return any(re.search(r'\bbolsas?\b', inicio[estado].get('recoleccion', ''), re.I)
+               for estado in ESTADOS_LECTURA)
+
+
 def _observaciones_previas(lecturas):
     observaciones, vistos = [], set()
     for lectura in lecturas:
@@ -383,7 +397,16 @@ def clasificar(img, local, categorias, modelos, *, contexto=''):
     if observaciones:
         datos = json.dumps({'observaciones_previas': observaciones}, ensure_ascii=False)
         entrada = [{'type': 'text', 'text': datos}, *foto]
-    final = _leer(sol, _decision(previas, scores, claves), entrada, 'decision', claves, contexto=contexto)
+    texto_decision = _decision(previas, scores, claves)
+    if not contexto and not modos.con_reservas() and _revisar_bolsas_en_decision(lecturas):
+        texto_decision += ('\nEn esta escena distinguí las ramas sueltas de las bolsas. Si ves ramas cortadas '
+                           'y al menos una bolsa opaca llena, cerrada y descartada aparte en la vía pública, '
+                           'confirmá retiro_poda y recoleccion. En la evidencia de recoleccion indicá dónde está '
+                           'la bolsa aparte de las ramas, sin suponer su contenido. Si son dos grupos, '
+                           'solo_bolsas_opacas es false. Las bolsas que dejan ver restos vegetales o llevan '
+                           'cartel de retiro programado son poda. No sumes recoleccion por un bulto '
+                           'indistinto, material de obra, pertenencias en uso o ramas dentro de bolsas.')
+    final = _leer(sol, texto_decision, entrada, 'decision', claves, contexto=contexto)
     if final is None:
         return {}, {}, None
     confirmadas, dudas = final['confirmadas'], final['dudosas']
