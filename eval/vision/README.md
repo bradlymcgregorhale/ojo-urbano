@@ -20,6 +20,8 @@ python -m eval.vision.centavo --evidencia "$EVIDENCIA_VISION" \
 
 ## Conciliación del costo facturado
 
+Con `--modo prueba --ids`, podés medir una foto que todavía no tenga etiquetas revisadas. El informe conserva la respuesta y el costo. Si tampoco hay un recuento, un pedido vecinal o un servicio principal revisado, la foto queda como `sin_puntuar` y se excluye de los aciertos y las regresiones.
+
 En una evaluación con cargos, guardá un manifiesto privado `{"casos": [...]}`. Por cada foto y recorrido (`entrada`, por ejemplo `ojo_urbano` o `bacollab`), anotá un `id` del banco, `modo`, `modo_version` y la referencia en `esperado`. Usá `true` o `false` sólo en etiquetas revisadas. Las dudas pueden quedar en `null`.
 
 El evaluador facturado guarda `foto_sha256` con la huella SHA-256 de los bytes enviados. Para conciliar varias corridas, incluí en el mismo manifiesto sus entradas y respuestas con esa huella verificada. Las entradas de una misma ruta y versión se reúnen en `respuestas`, en orden. El informe conserva la evaluación por recorrido y suma el costo de la foto entre rutas, IDs y versiones. `fotos_sobre_el_tope` cuenta las fotos con más de USD 0,01 de gasto conocido y `maximo_conciliado_usd` toma el total de cada foto con todos sus intentos conciliados. Para los manifiestos anteriores sin huella se conserva la conciliación por recorrido.
