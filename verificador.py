@@ -1904,6 +1904,19 @@ def _segunda_mirada_dano(img, *, montaje_cubierta=False, incluir_revision=False)
     return dano, sin_dano, fallo
 
 
+_ESQUEMA_ENCUADRE = {
+    "type": "object",
+    "properties": {
+        "contexto_suficiente": {"type": "boolean"},
+        "motivo": {"type": ["string", "null"],
+                   "enum": [*sorted(evaluacion_foto.MOTIVOS_CONTEXTO), None]},
+        "evidencia": {"type": "string"},
+    },
+    "required": ["contexto_suficiente", "motivo", "evidencia"],
+    "additionalProperties": False,
+}
+
+
 def _pregunta_encuadre(data_url):
     """Pregunta corta de encuadre a todos los lectores activos (#114).
 
@@ -1918,13 +1931,14 @@ def _pregunta_encuadre(data_url):
     def _uno(modelo):
         # En Gemini el razonamiento también consume el límite de salida.
         limite = 1200 if completo and modelo == "google/gemini-3.5-flash" else 400
+        esquema = _ESQUEMA_ENCUADRE if completo and modelo == "openai/gpt-6.2-sol" else None
         contenido = _llamar(modelo, [
             {"role": "system", "content": _PROMPT_ENCUADRE_HIGIENE},
             {"role": "user", "content": [
                 {"type": "text", "text": "La foto:"},
                 {"type": "image_url", "image_url": {"url": data_url}},
             ]},
-        ], max_tokens=limite, etapa="pregunta_encuadre")
+        ], max_tokens=limite, etapa="pregunta_encuadre", esquema=esquema)
         v = _extraer_json(contenido)
         suficiente = v.get("contexto_suficiente")
         if type(suficiente) is not bool:

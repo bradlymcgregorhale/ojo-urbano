@@ -5284,6 +5284,9 @@ for _modo_encuadre, _tope_gemini in (("alto", 1200), ("medio", 400)):
           set(_lecturas_encuadre) == set(_lectores_encuadre)
           and {m: k["max_tokens"] for m, _, k in _capturas_114}
           == dict(zip(_lectores_encuadre, (_tope_gemini, 400, 400))))
+    _con_esquema = {m: k["esquema"] for m, _, k in _capturas_114 if k.get("esquema")}
+    check("  sólo Sol usa el formato de encuadre en Completo, modo " + _modo_encuadre,
+          _con_esquema == ({"openai/gpt-6.2-sol": V._ESQUEMA_ENCUADRE} if _modo_encuadre == "alto" else {}))
 
 _mapa_mixto = {"lector/uno": _resp_encuadre(True, None),
                "lector/dos": _resp_encuadre(False, "motivo_inventado"),
