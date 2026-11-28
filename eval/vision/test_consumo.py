@@ -223,6 +223,14 @@ class PruebaConsumo(unittest.TestCase):
                 self.assertEqual(foto["diferencias_recuento"], diferencias)
                 self.assertEqual(foto["diferencias"], [])
 
+    def test_minimo_de_bolsas_con_material_sin_confirmar(self):
+        revision = {"bolsas_minimo": 5, "bolsas_recuento_completo": False, "bolsas_fuentes": 2}
+        datos = caso_con_recuento(revision, {"key": "recoleccion"}, revision)
+        _, [foto] = conciliar([datos], [uso("web", "g", .004)])
+        self.assertEqual(foto["recuento_observado"], revision)
+        self.assertEqual(foto["diferencias_recuento"], [])
+        self.assertEqual(foto["diferencias"], ["retiro_escombros"])
+
     def test_recuento_sin_analisis_verificado_no_se_puntua(self):
         problema = {"key": "retiro_escombros", "bolsas": None}
         datos = caso_con_recuento({"bolsas": None}, problema, verificacion_activa=False)
