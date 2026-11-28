@@ -370,6 +370,116 @@ def _excluir_indicios_insuficientes(fuentes, confirmadas, dudas, pedidos, retiro
             pedidos['recoleccion'] = 'neutral'
 
 
+def _solo_bordes_de_boca(evidencia, previas):
+    """Revisá sólo la atribución a la boca verde cuando nadie describió otro daño."""
+    final = V._norm_texto(evidencia)
+    boca = r'\b(?:abertura|boca|ranura|agujero)\b'
+    if not (re.search(boca, final) and re.search(r'\bbordes?\b', final)
+            and re.search(r'\bverde\b', final)):
+        return False
+    # Si la decisión nombra otra pieza o lesión, conservá el pedido tal como llegó.
+    vocabulario = {'el', 'la', 'los', 'las', 'un', 'una', 'con', 'de', 'del', 'en', 'y',
+                   'contenedor', 'recipiente', 'verde', 'presenta', 'tiene', 'muestra',
+                   'abertura', 'boca', 'carga', 'ranura', 'agujero', 'frontal', 'frente',
+                   'irregular', 'irregulares', 'borde', 'bordes', 'roto', 'rotos', 'rota',
+                   'rotura', 'deformado', 'deformados', 'ancho', 'ancha', 'amplia'}
+    if set(re.findall(r'\w+', final)) - vocabulario:
+        return False
+    textos = [final]
+    for lectura in previas:
+        textos.extend(V._norm_texto(lectura[estado]['reparacion_contenedor'])
+                      for estado in ('confirmadas', 'dudosas')
+                      if 'reparacion_contenedor' in lectura.get(estado, {}))
+    # Una segunda lesión o un segundo recipiente impiden atribuir todo al mismo borde.
+    otro = (r'\b(?:otra?|otros|segund\w*|ambos|ademas|tambien|falta\w*|sin|ausen\w*|'
+            r'desprend\w*|colgan\w*|quem\w*|fundid\w*|carboniz\w*|perdid\w*|'
+            r'bisagras?|pedal\w*|ruedas?|base|hundid\w*|aplast\w*|aboll\w*|'
+            r'grieta\w*|fisur\w*|rajad\w*|tapa (?:rota|doblada|torcida|deformada)|'
+            r'panel (?:roto|doblado|torcido|deformado))\b')
+    return all(re.search(boca, texto) and not re.search(otro, texto) for texto in textos)
+
+
+def _rebaje_central(mascara, rgb, perspectiva):
+    """El molde ensancha ambos bordes en el centro y conserva dos alas rectas."""
+    import cv2
+    import numpy as np
+
+    x = np.arange(160) / 159
+    superior = mascara[:, 4:164].argmax(axis=0)
+    inferior = 79 - mascara[::-1, 4:164].argmax(axis=0)
+    izq = (x > .24) & (x < .375)
+    der = (x > .625) & (x < .76)
+    alas = izq | der
+    altura = np.median((inferior - superior)[alas])
+    if altura < 12:
+        return False
+
+    def linea(borde):
+        return np.interp(x, [x[izq].mean(), x[der].mean()],
+                         [np.median(borde[izq]), np.median(borde[der])])
+
+    arriba = (linea(superior) - superior) / altura
+    abajo = (inferior - linea(inferior)) / altura
+    centro = np.flatnonzero((x > .43) & (x < .57) & (arriba >= .055) & (abajo >= .095))
+    if len(centro) < 8 or np.quantile(abs(abajo[alas]), .9) > .13 or np.quantile(abs(arriba[alas]), .9) > .17:
+        return False
+    tramos = np.split(centro, np.flatnonzero(np.diff(centro) > 1) + 1)
+    if max(map(len, tramos)) < 6:
+        return False
+
+    col = np.arange(22, 146)
+    encima, debajo = superior[col] - 6, inferior[col] + 6
+    if encima.min() < 0 or debajo.max() >= 80:
+        return False
+    muestra = cv2.warpPerspective(rgb, perspectiva, (168, 80))
+    verde = cv2.inRange(cv2.cvtColor(muestra, cv2.COLOR_RGB2HSV), (34, 44, 22), (103, 255, 255)) > 0
+    return min(verde[encima, col + 4].mean(), verde[debajo, col + 4].mean()) >= .70
+
+
+def _tiene_boca_moldeada(img):
+    """Buscá una abertura horizontal rodeada de plástico verde en la foto original."""
+    import cv2
+    import numpy as np
+    from PIL import ImageOps
+
+    rgb = np.asarray(ImageOps.contain(img.convert('RGB'), (1024, 1024)))
+    alto, ancho = rgb.shape[:2]
+    verde = cv2.inRange(cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV), (34, 44, 22), (103, 255, 255))
+    libre = cv2.morphologyEx(255 - verde, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    _, etiquetas, componentes, _ = cv2.connectedComponentsWithStats(libre)
+    destino = np.float32([[4, 19], [163, 19], [163, 58], [4, 58]])
+    for i, (x, y, w, h, area) in enumerate(componentes[1:], 1):
+        if (min(x, y) < 1 or x + w >= ancho - 1 or y + h >= alto - 1
+                or w < 28 or h < 7 or area < .23 * w * h):
+            continue
+        recorte = (etiquetas[y:y+h, x:x+w] == i).astype(np.uint8)
+        contornos, _ = cv2.findContours(recorte, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contorno = max(contornos, key=cv2.contourArea) + np.int32([x, y])
+        corto, largo = sorted(cv2.minAreaRect(contorno)[1])
+        if corto < 5 or not 2 <= largo / corto <= 12:
+            continue
+        envolvente = cv2.convexHull(contorno)
+        perimetro = cv2.arcLength(envolvente, True)
+        for tolerancia in (.018, .025, .035, .05, .065, .08, .10):
+            esquinas = cv2.approxPolyDP(envolvente, tolerancia * perimetro, True).reshape(-1, 2)
+            if len(esquinas) <= 4:
+                break
+        if len(esquinas) != 4:
+            continue
+        izq, der = np.split(esquinas[np.argsort(esquinas[:, 0])], 2)
+        if izq[:, 0].max() >= der[:, 0].min():
+            continue
+        si, ii = izq[np.argsort(izq[:, 1])]
+        sd, ider = der[np.argsort(der[:, 1])]
+        perspectiva = cv2.getPerspectiveTransform(np.float32([si, sd, ider, ii]), destino)
+        mascara = np.zeros((alto, ancho), np.uint8)
+        cv2.drawContours(mascara, [contorno], -1, 1, cv2.FILLED)
+        vista = cv2.warpPerspective(mascara, perspectiva, (168, 80), flags=cv2.INTER_NEAREST)
+        if vista[19:59, 4:164].mean() >= .74 and _rebaje_central(vista, rgb, perspectiva):
+            return True
+    return False
+
+
 def clasificar(img, local, categorias, modelos, *, contexto=''):
     """Devuelve categorías y su procedencia, con las comprobaciones elegidas."""
     sol, luna, apoyo = modelos
@@ -465,6 +575,12 @@ def clasificar(img, local, categorias, modelos, *, contexto=''):
                 lectores = [sol, luna]
             fuentes = {k: v for k, v in fuentes.items() if k not in TIPOS}
             fuentes.update({k: lectores.copy() for k in inventario})
+    reparacion = 'reparacion_contenedor'
+    if (not contexto and 'contenedor_secos' in fuentes and reparacion in fuentes
+            and _solo_bordes_de_boca(confirmadas[reparacion], previas)
+            and _tiene_boca_moldeada(img)):
+        del fuentes[reparacion], confirmadas[reparacion]
+        dudas[reparacion] = 'La boca de carga tiene un rebaje de fábrica. Falta distinguir una rotura.'
     conteos_previos = retiros.get('recuento'), final.get('recuento')
     recuento = _recuento(*conteos_previos)
     pila_corroborada = False
