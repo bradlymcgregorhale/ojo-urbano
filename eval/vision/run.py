@@ -223,7 +223,16 @@ class Transport:
         return content
 
 
-def select(cases, suite='smoke', tags=(), ids=(), limit=None, *, incluir_campos_de_prueba=False):
+def tiene_referencia(caso, *, incluir_campos_de_prueba=False):
+    if any(type(valor) is bool for valor in caso['expected'].values()):
+        return True
+    return incluir_campos_de_prueba and any(
+        caso.get(campo) is not None
+        for campo in ('principal_esperado', 'recuento_esperado', 'contexto_esperado'))
+
+
+def select(cases, suite='smoke', tags=(), ids=(), limit=None, *, incluir_campos_de_prueba=False,
+           incluir_sin_referencia=False):
     selected = []
     for c in cases:
         if suite == 'smoke' and not c.get('smoke'):
@@ -234,11 +243,7 @@ def select(cases, suite='smoke', tags=(), ids=(), limit=None, *, incluir_campos_
             continue
         if ids and not set(ids) & set(c['aliases']):
             continue
-        tiene_categoria = any(isinstance(value, bool) for value in c['expected'].values())
-        tiene_campo_de_prueba = incluir_campos_de_prueba and any(
-            c.get(campo) is not None
-            for campo in ('principal_esperado', 'recuento_esperado', 'contexto_esperado'))
-        if not tiene_categoria and not tiene_campo_de_prueba:
+        if not incluir_sin_referencia and not tiene_referencia(c, incluir_campos_de_prueba=incluir_campos_de_prueba):
             continue
         selected.append(c)
     return selected[:limit] if limit is not None else selected
@@ -401,8 +406,7 @@ def compare(before, after):
         if same and 'contexto_esperado' in a:
             same = all(row.get('diferencias_contexto') is not None for row in (a, b))
         reference = a.get('expected') if a else None
-        scorable = (reference is None or 'principal_esperado' in a
-                    or any(isinstance(value, bool) for value in reference.values()))
+        scorable = reference is None or tiene_referencia(a, incluir_campos_de_prueba=True)
         if not same or not scorable or a['status'] not in {'pass', 'fail'} or b['status'] not in {'pass', 'fail'}:
             incomparable.append(key)
             continue

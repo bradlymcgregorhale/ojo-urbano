@@ -262,6 +262,12 @@ def evaluate_prueba(case, private, identity, server, respuestas, *, ruta='clasif
         else:
             row.update(R.assess(case, {'categorias': public['problemas'] + public['elementos_detectados']}))
             row['contract_issues'] = contract_issues(public)
+            if not R.tiene_referencia(case, incluir_campos_de_prueba=True):
+                if row['contract_issues']:
+                    row.update(status='error', error='; '.join(row['contract_issues']))
+                else:
+                    row.update(status='sin_puntuar', error='Falta una referencia revisada para puntuar esta foto.')
+                return row
             if 'recuento_esperado' in row:
                 medidas = C.medidas_bolsas(public)
                 row.update(recuento_observado=medidas,
@@ -556,7 +562,8 @@ def main(argv=None):
         parser.error(str(error))
     ids = args.ids or ([r['case'] for r in baseline['rows']] if baseline else TRIAGE)
     manifest = json.loads((args.private / 'cases.json').read_text())
-    cases = R.select(manifest['cases'], 'all', ids=ids, incluir_campos_de_prueba=prueba)
+    cases = R.select(manifest['cases'], 'all', ids=ids, incluir_campos_de_prueba=prueba,
+                     incluir_sin_referencia=prueba and bool(args.ids or baseline))
     unknown = set(ids) - {a for c in cases for a in c['aliases']}
     if unknown:
         parser.error('Unknown or unscorable case IDs: ' + ', '.join(sorted(unknown)))

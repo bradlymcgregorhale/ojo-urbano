@@ -89,6 +89,14 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.server.RATE_LIMITE, 60)
         self.assertNotIn(self.server.API_TOKEN, json.dumps(row))
         self.assertEqual(row['requests'][0]['raw'], archivadas[huella])
+
+        for referencia in ({}, {'recoleccion': None}):
+            caso = self.case | {'expected': referencia}
+            sin_puntuar = P.evaluate_prueba(caso, self.root, self.identity, self.server, archivadas)
+            self.assertEqual(sin_puntuar['status'], 'sin_puntuar')
+            self.assertEqual(sin_puntuar['prediction'], resultado)
+            self.assertEqual(R.summarize([row, sin_puntuar])['scored_model_cases'], 1)
+            self.assertEqual(R.compare({'rows': [sin_puntuar]}, {'rows': [sin_puntuar]})['comparable'], 0)
         distinto = dict(self.case, context='Otro pedido')
         row = P.evaluate_prueba(distinto, self.root, self.identity, self.server, archivadas)
         self.assertEqual((row['status'], row['requests'][0]['source']), ('uncached', 'missing'))
@@ -176,6 +184,11 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(comparacion['regressions'], [
             {'case': 'test', 'model': 'final-api', 'stage': 'pipeline', 'kind': 'recuento', 'category': 'bolsas'}])
 
+        solo_recuento = caso | {'expected': {}}
+        anterior, posterior = evaluar(solo_recuento, 5), evaluar(solo_recuento, 4)
+        self.assertEqual(R.compare({'rows': [anterior]}, {'rows': [posterior]})['regressions'],
+                         comparacion['regressions'])
+
         incompleto = evaluar(caso, 5, estado='parcial')
         self.assertIsNone(incompleto['diferencias_recuento'])
         referencia_distinta = evaluar(caso | {'recuento_esperado': {'bolsas': [3, 5]}}, 4)
@@ -246,6 +259,8 @@ class PipelineTests(unittest.TestCase):
         casos = [recuento, respaldo, sin_categorias]
         self.assertEqual(R.select(casos, 'all', incluir_campos_de_prueba=True), [recuento, respaldo])
         self.assertEqual(R.select(casos, 'all'), [])
+        self.assertEqual(R.select(casos, 'all', ids=[self.case['id']], incluir_campos_de_prueba=True,
+                                  incluir_sin_referencia=True), casos)
 
     def test_prueba_rechaza_un_recuento_invalido_antes_de_cargar_el_servidor(self):
         invalido = self.case | {'recuento_esperado': {'bolsas_fuentes': 3}}
@@ -373,6 +388,10 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(comparacion['regressions'], [
             {'case': 'test', 'model': 'final-api', 'stage': 'pipeline', 'kind': 'contexto',
              'category': 'categorias_contexto.recoleccion'}])
+        caso['expected'] = {}
+        anterior, posterior = evaluar('neutral'), evaluar('compatible')
+        self.assertEqual(R.compare({'rows': [anterior]}, {'rows': [posterior]})['regressions'],
+                         comparacion['regressions'])
         self.assertEqual(R.compare({'rows': [original]}, {'rows': [pendiente]})['comparable'], 0)
 
     def test_replay_prueba_drena_el_trabajo_si_vence_la_espera(self):
