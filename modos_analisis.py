@@ -185,6 +185,9 @@ def cargar(verificador, opciones_servidor, entorno=None):
         if modo == 'prueba':
             datos.append(hashlib.sha256((raiz / 'prueba_completo.py').read_bytes()).hexdigest())
             if reservas is not None:
+                for archivo in ('revision_reciclables.py', 'reciclables_regional.npz'):
+                    datos.append(hashlib.sha256((raiz / archivo).read_bytes()).hexdigest())
+            if reservas is not None:
                 datos.append({k: str(v.normalize()) for k, v in reservas.items()})
             if proveedor:
                 datos.append(dict(proveedor) if isinstance(proveedor, MappingProxyType) else proveedor)

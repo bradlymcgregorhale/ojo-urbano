@@ -515,7 +515,7 @@ def _tiene_boca_moldeada(img):
     return False
 
 
-def clasificar(img, local, categorias, modelos, *, contexto=''):
+def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_reciclables=None):
     """Devuelve categorías y su procedencia, con las comprobaciones elegidas."""
     sol, luna, apoyo = modelos
     claves = tuple(k for k in categorias if k != 'sin_problema')
@@ -610,6 +610,10 @@ def clasificar(img, local, categorias, modelos, *, contexto=''):
                 lectores = [sol, luna]
             fuentes = {k: v for k, v in fuentes.items() if k not in TIPOS}
             fuentes.update({k: lectores.copy() for k in inventario})
+            if (modos.con_reservas() and not contexto and 'contenedor_secos' in tipo_actual
+                    and 'contenedor_secos' not in inventario and corroborar_reciclables is not None
+                    and corroborar_reciclables(img)):
+                fuentes['contenedor_secos'] = [sol, 'modelo_local']
     reparacion = 'reparacion_contenedor'
     if (not contexto and 'contenedor_secos' in fuentes and reparacion in fuentes
             and _solo_bordes_de_boca(confirmadas[reparacion], previas)
