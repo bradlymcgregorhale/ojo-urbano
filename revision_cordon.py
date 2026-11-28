@@ -38,7 +38,30 @@ def admite_desempate(lecturas):
                     for v in lecturas))
 
 
-def consultar_desempate(img):
+def consultar_union(vistas, lecturas):
+    import verificador as V
+    # Una hipótesis por interpretación, sin identificar los modelos ni contar sus votos.
+    hipotesis = [min((v['evidencia'] for v in lecturas
+                      if (v['estado'] == 'rotura_estructural') == rotura), key=len)
+                 for rotura in (True, False)]
+    uniones = ('extremos_de_dos_tramos_desalineados', 'interrupcion_de_la_cara_frontal',
+               'dorso_con_vereda', 'frente_continuo', 'no_se_distingue')
+    esquema = {'type': 'object', 'properties': {
+        'ubicacion_y_superficies': {'type': 'string'},
+        'union_visible': {'type': 'string', 'enum': list(uniones)}},
+        'required': ['ubicacion_y_superficies', 'union_visible'], 'additionalProperties': False}
+    contenido = [{'type': 'text', 'text': json.dumps(sorted(hipotesis), ensure_ascii=False)}, *vistas]
+    mensajes = [{'role': 'system', 'content': cargar_prompt('dirigidos/cordon_union')},
+                {'role': 'user', 'content': contenido}]
+    r = V._extraer_json(V._llamar(MODELO_DESEMPATE, mensajes, max_tokens=700, intentos=1,
+                                   etapa='cordon_union', esquema=esquema, esfuerzo='medium'))
+    evidencia = r.get('ubicacion_y_superficies')
+    if r.get('union_visible') not in uniones or not isinstance(evidencia, str) or not evidencia.strip():
+        raise ValueError('Sin lectura de la unión del cordón')
+    return {'union_visible': r['union_visible'], 'ubicacion_y_superficies': evidencia.strip()[:500]}
+
+
+def consultar_desempate(img, lecturas):
     import verificador as V
     ancho, alto = img.size
     banda = img.crop((0, int(alto * .40), ancho, alto))
@@ -52,7 +75,10 @@ def consultar_desempate(img):
     evidencia = respuesta.get('prueba_fisica')
     if decision not in DECISIONES_FISICAS or not isinstance(evidencia, str) or not evidencia.strip():
         raise ValueError('Desempate sin evidencia física del cordón')
-    return {'modelo': MODELO_DESEMPATE, 'decision': decision, 'prueba_fisica': evidencia.strip()[:500]}
+    resultado = {'modelo': MODELO_DESEMPATE, 'decision': decision, 'prueba_fisica': evidencia.strip()[:500]}
+    if decision == 'pieza_desplazada':
+        resultado['union'] = consultar_union(vistas, lecturas)
+    return resultado
 
 
 def interpretar(valor):
@@ -96,7 +122,7 @@ def consultar(img):
     if (not revision['fallo'] and admite_desempate(lecturas)
             and MODELO_DESEMPATE not in modelos and MODELO_DESEMPATE in V.modelos_activos()):
         try:
-            revision['desempate'] = consultar_desempate(img)
+            revision['desempate'] = consultar_desempate(img, lecturas)
         except Exception:
             modos.fallo('cordon_desempate')
             revision['desempate'] = {'modelo': MODELO_DESEMPATE, 'fallo': True}
@@ -118,6 +144,10 @@ def decidir(revision):
     desempate = revision.get('desempate') or {}
     if roturas == 3:
         return 'confirmado'
+    # Una abertura detrás de la pieza no corrobora que se haya desplazado hacia la calle.
+    if (desempate.get('decision') == 'pieza_desplazada'
+            and (desempate.get('union') or {}).get('union_visible') in {'dorso_con_vereda', 'frente_continuo'}):
+        return 'revision'
     if (admite_desempate(lecturas) and isinstance(desempate, dict) and not desempate.get('fallo')
             and desempate.get('modelo') == MODELO_DESEMPATE and MODELO_DESEMPATE not in modelos
             and desempate.get('decision') in ('pieza_desplazada', 'seccion_perdida')
