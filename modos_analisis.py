@@ -363,7 +363,11 @@ def completar(salida):
     import verificador
     arbitraje_pendiente = p.arbitro and any(k not in verificador.PRESENCIA for k in salida.get('en_duda') or [])
     fallo_tecnico = bool(r.fallos or _fallos_en(datos_fallos))
-    incompleto = bool(r.limites_costo or fallo_tecnico or veri.get('ruteo_contexto_fallo') or arbitraje_pendiente)
+    fragmentos_pendientes = (veri.get('revision_fragmentos') or {}).get('estado') == 'revision'
+    if fragmentos_pendientes:
+        limites.append('fragmentos_sin_distinguir')
+    incompleto = bool(r.limites_costo or fallo_tecnico or veri.get('ruteo_contexto_fallo')
+                      or arbitraje_pendiente or fragmentos_pendientes)
     if not veri.get('activa') and not r.llamadas:
         estado = 'sin_verificacion'
         limites.append('sin_verificacion')
@@ -374,7 +378,7 @@ def completar(salida):
         if (p.modo == 'prueba' and veri.get('revision_ramas_fallo')
                 and r.fallos <= {'rama_desprendida', 'respuesta_dirigida'}
                 and not r.limites_costo and not _fallos_en(datos_fallos)
-                and not veri.get('ruteo_contexto_fallo') and not arbitraje_pendiente):
+                and not veri.get('ruteo_contexto_fallo') and not arbitraje_pendiente and not fragmentos_pendientes):
             limites.append('solo_revision_ramas_pendiente')
     if arbitraje_pendiente:
         limites.append('revision_pendiente')
