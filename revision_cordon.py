@@ -30,6 +30,13 @@ def roturas_del_cordon(lecturas):
     return sum(v['estado'] == 'rotura_estructural' and v['pieza'] == 'cordon' for v in lecturas)
 
 
+def admite_desempate(lecturas):
+    # Los tres ubican la irregularidad en el cordón, pero difieren sobre su causa.
+    return (len(lecturas) == 3 and roturas_del_cordon(lecturas) == 2
+            and all(v['pieza'] == 'cordon' and v['estado'] in {
+                'rotura_estructural', 'diseno_funcional', 'desgaste_superficial'} for v in lecturas))
+
+
 def consultar_desempate(img):
     import verificador as V
     ancho, alto = img.size
@@ -85,7 +92,7 @@ def consultar(img):
     resultados = V._map_modelos(modelos, uno)
     lecturas = [dict(modelo=m, **v) for m, v in zip(modelos, resultados) if v is not V._FALLO_MODELO]
     revision = {'lecturas': lecturas, 'fallo': len(lecturas) != 3}
-    if (not revision['fallo'] and roturas_del_cordon(lecturas) == 2
+    if (not revision['fallo'] and admite_desempate(lecturas)
             and MODELO_DESEMPATE not in modelos and MODELO_DESEMPATE in V.modelos_activos()):
         try:
             revision['desempate'] = consultar_desempate(img)
@@ -110,7 +117,7 @@ def decidir(revision):
     desempate = revision.get('desempate') or {}
     if roturas == 3:
         return 'confirmado'
-    if (roturas == 2 and isinstance(desempate, dict) and not desempate.get('fallo')
+    if (admite_desempate(lecturas) and isinstance(desempate, dict) and not desempate.get('fallo')
             and desempate.get('modelo') == MODELO_DESEMPATE and MODELO_DESEMPATE not in modelos
             and desempate.get('decision') in ('pieza_desplazada', 'seccion_perdida')
             and isinstance(desempate.get('prueba_fisica'), str) and desempate['prueba_fisica'].strip()):
