@@ -39,6 +39,32 @@ def perfiles():
 
 
 class Configuracion(unittest.TestCase):
+    def test_la_tierra_adherida_no_descarta_escombros_separados(self):
+        import prueba_completo as prueba
+
+        local = {'probabilidades': [{'key': 'retiro_escombros', 'score': .99}],
+                 'escombros_mixtos': .99}
+        for poda, revisar_tierra in [('Tocón descartado junto al cordón.', True),
+                                     ('Raíces con tierra en la vereda.', True),
+                                     ('Ramas cortadas junto al cordón.', False)]:
+            preguntas = []
+
+            def leer(modelo, texto, vistas, etapa, *args, **kwargs):
+                if etapa == 'alcance':
+                    preguntas.append(texto)
+                    return {'ubicacion': 'publica', 'presentacion': 'sacos_portables_o_suelto',
+                            'material': 'obra_visible', 'residuos_comunes_aparte': 'si'}
+                confirmadas = {'retiro_poda': poda} if etapa == 'decision' else {}
+                return {'confirmadas': confirmadas, 'dudosas': {}}
+
+            with self.subTest(poda=poda), patch.object(prueba, '_leer', side_effect=leer):
+                fuentes, _, _ = prueba.clasificar(Image.new('RGB', (40, 40)), local,
+                    ('retiro_escombros', 'retiro_poda'), ('decision', 'dirigido', 'apoyo'))
+                self.assertEqual(len(preguntas), 2)
+                for texto in preguntas:
+                    self.assertEqual('tierra adherida' in texto, revisar_tierra)
+                self.assertEqual(set(fuentes), {'retiro_escombros', 'retiro_poda'})
+
     def test_poda_revisa_las_bolsas_en_la_decision_existente(self):
         import prueba_completo as prueba
 

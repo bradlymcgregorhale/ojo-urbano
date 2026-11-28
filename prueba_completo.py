@@ -588,8 +588,14 @@ def clasificar(img, local, categorias, modelos, *, contexto=''):
             and (local.get('escombros_mixtos') or 0) >= .95
             and modos.caben_apoyos('prueba_alcance', 'prueba_alcance')):
         falta_conteo = None in conteos_previos
+        pregunta = TEXTOS['alcance']
+        evidencia_poda = V._norm_texto(confirmadas.get('retiro_poda', ''))
+        if re.search(r'\b(?:tocon(?:es)?|raiz|raices)\b', evidencia_poda):
+            pregunta += (' Si hay poda, distinguí la tierra adherida a raíces o a un tocón del material de '
+                         'construcción. Buscá si hay ladrillo, hormigón, cerámica, mezcla u otros restos de '
+                         'obra en otro sector de la foto. La presencia de poda no los descarta.')
         alcances = V._map_modelos((luna, apoyo),
-            lambda modelo: _leer(modelo, TEXTOS['alcance'], foto, 'alcance', contar_alcance=falta_conteo))
+            lambda modelo: _leer(modelo, pregunta, foto, 'alcance', contar_alcance=falta_conteo))
         if all(isinstance(r, dict) for r in alcances):
             respaldo = _respaldo_alcance_escombros(alcances)
             if respaldo == 'compatible':
