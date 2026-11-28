@@ -663,6 +663,19 @@ check("  sin recursos externos", "https://" not in S.PAGINA.split("<script>")[0]
 # siguiente, con cuota nueva, la misma foto tiene que volver a verificarse.
 degradada = {"detalle": {"verificacion": {"activa": False, "motivo": S.MOTIVO_CUOTA}}}
 check("no se cachea un resultado con la cuota agotada", not S._cacheable(degradada))
+for _fallo_cordon in (False, True):
+    _resultado_cordon = {
+        "modo": "alto", "analisis_estado": "parcial" if _fallo_cordon else "completo",
+        "analisis_limitaciones": ["etapa_fallida"] if _fallo_cordon else [],
+        "problemas": [{"key": "reparacion_cordon"}], "en_duda": [],
+        "detalle": {"verificacion": {"activa": True, "revision_cordon": {
+            "estado": "confirmado", "frente_junto_al_cano": {"fallo": _fallo_cordon}}}},
+    }
+    _clave_cordon = f"falla-de-lector-cordon-{_fallo_cordon}"
+    S._cache_guardar(_clave_cordon, _resultado_cordon)
+    check(f"la caché de Completo distingue el fallo transitorio del cordón ({_fallo_cordon})",
+          (S._cache_leer(_clave_cordon) is None) == _fallo_cordon)
+
 check("sí se cachea uno sin clave",
       S._cacheable({"detalle": {"verificacion": {"activa": False,
                                                  "motivo": "falta OPENROUTER_API_KEY"}}}))
