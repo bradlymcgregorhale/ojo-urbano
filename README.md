@@ -100,6 +100,8 @@ La reserva opcional `prueba_venta` permite revisar una foto sin hallazgos cuando
 
 El flujo guarda saldo para la decisión mientras corre las lecturas previas. Antes de cada apoyo o reintento, toma en cuenta lo cobrado y lo reservado por los pedidos en curso. Si la revisión de alcance o de chapa requiere varios lectores, las consultas se admiten como grupo. Si falta un importe o se excede la reserva, detiene las llamadas siguientes. El JSON marca el resultado parcial con el motivo en `analisis_limitaciones`. La reserva controla qué consultas empiezan. El importe final de una consulta ya enviada lo informa el proveedor.
 
+Para evaluar una etapa de clasificación en otro endpoint, la misma variable admite un objeto JSON con `predeterminado` y el endpoint para cada etapa que quieras cambiar. Por ejemplo, `{"predeterminado":"openai/flex","prueba_contenedores":"openai"}` usa el nivel estándar para contenedores. Usá la tarifa de ese endpoint para la reserva de la etapa. Cada consulta sigue usando sólo el endpoint configurado.
+
 En una evaluación, enviá una vez cada foto y esperá el resultado del mismo trabajo. Si falta conciliar un intento, guardá su estado antes de volver a enviarla. Sumá los cargos de todos los intentos de esa foto con [el informe de conciliación](eval/vision/README.md#conciliación-del-costo-facturado).
 
 ## Dónde ayuda el modelo local

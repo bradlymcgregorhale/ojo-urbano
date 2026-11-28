@@ -143,6 +143,10 @@ def _leer(modelo, texto, vistas, etapa, permitidas=None, esfuerzo='low', *, cont
                       'un voluminoso aparte no identifican el contenido de la pila. Indicá false si hay '
                       'material identificable o basura independiente, y null si no hay pila candidata.')
             texto += '\n' + RECUENTO + '\n' + RESIDUOS_BOLSON
+        if etapa == 'retiros' and modos.con_reservas():
+            texto += (' Si informás cascotes o material de obra suelto, aunque esté esparcido '
+                      'y no forme una pila, indicá cuántos sacos hay junto a ese material. '
+                      'Si está a la vista y no hay ninguno, la cuenta es 0 y no quedan sacos ocultos.')
         if etapa == 'decision':
             texto += '\n' + OBJETOS
             if contexto:
@@ -232,7 +236,8 @@ def _grupo(modelo, etapa, vistas):
              'Confirmá únicamente con evidencia específica. Cuando un servicio sea plausible pero falte '
              'evidencia, usá dudosas. La evidencia identifica el objeto, su ubicación y la señal concreta. '
              'La misma clave aparece una vez. Omití claves que no se observan ni son plausibles.\n' + TEXTOS[etapa])
-    return _leer(modelo, texto, vistas, etapa, claves, esfuerzo='medium')
+    esfuerzo = 'low' if etapa in ('retiros', 'contenedores', 'tipos') and modos.con_reservas() else 'medium'
+    return _leer(modelo, texto, vistas, etapa, claves, esfuerzo=esfuerzo)
 
 
 def _venta_en_la_calle(modelo, vistas):
@@ -426,6 +431,14 @@ def clasificar(img, local, categorias, modelos, *, contexto=''):
             fuentes.update({k: [luna] for k in tipos['confirmadas']})
     conteos_previos = retiros.get('recuento'), final.get('recuento')
     recuento = _recuento(*conteos_previos)
+    if ('retiro_escombros' in fuentes and modos.con_reservas()
+            and conteos_previos.count(None) == 1 and modos.caben_apoyos('prueba_alcance')):
+        revision = _leer(apoyo, TEXTOS['alcance'], foto, 'alcance', contar_alcance=True)
+        if (revision and revision.get('ubicacion') == 'publica'
+                and revision.get('presentacion') == 'sacos_portables_o_suelto'):
+            cuenta = _leer_recuento(revision)
+            if cuenta is not None:
+                recuento = _recuento(next(v for v in conteos_previos if v is not None), cuenta)
     pila_corroborada = False
     if ('retiro_escombros' not in fuentes and scores.get('retiro_escombros', 0) >= .98
             and (local.get('escombros_mixtos') or 0) >= .95
