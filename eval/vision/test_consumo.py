@@ -386,6 +386,32 @@ class PruebaConsumo(unittest.TestCase):
             with self.assertRaises(ValueError):
                 conciliar(casos, [uso("p", "g", .005), incompatible])
 
+    def test_cli_acumula_reenvios_de_la_misma_foto_en_distintos_manifiestos(self):
+        with tempfile.TemporaryDirectory() as raiz:
+            base = Path(raiz)
+            cmd = [sys.executable, "-m", "eval.vision.consumo"]
+            for n, costo in enumerate((.006, .005)):
+                pedido = f"pedido-{n}"
+                envio = caso("foto", {pedido: 1}, foto_sha256="a" * 64)
+                manifiesto = base / f"casos-{n}.json"
+                manifiesto.write_text(json.dumps({"casos": [envio]}))
+                log = base / f"uso-{n}.log"
+                log.write_text(json.dumps(uso(pedido, f"g{n}", costo)))
+                cmd.extend(["--casos", str(manifiesto), "--uso", str(log)])
+            detalle = base / "detalle.json"
+            salida = subprocess.run([*cmd, "--detalle", str(detalle)], capture_output=True, text=True)
+            self.assertEqual(salida.returncode, 1, salida.stderr)
+            resumen = json.loads(salida.stdout)
+            self.assertEqual((resumen["casos_conciliados"], resumen["fotos_sobre_el_tope"]), (2, 1))
+            self.assertEqual([r["foto_costo_conocido_usd"] for r in json.loads(detalle.read_text())], ["0.011"] * 2)
+
+            duplicado = base / "duplicado.json"
+            salida = subprocess.run([*cmd, "--casos", str(manifiesto), "--detalle", str(duplicado)],
+                                    capture_output=True, text=True)
+            self.assertEqual(salida.returncode, 2)
+            self.assertIn("Cada pedido debe pertenecer a un solo caso", salida.stderr)
+            self.assertFalse(duplicado.exists())
+
     def test_cli_conserva_la_precision_y_no_sobrescribe_el_detalle(self):
         with tempfile.TemporaryDirectory() as raiz:
             base = Path(raiz)
