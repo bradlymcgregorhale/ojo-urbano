@@ -583,11 +583,17 @@ def _calidad_segura(img):
         return None
 
 
+def _corroborar_reciclables(img):
+    import revision_reciclables
+    return revision_reciclables.corroborar(img, _dino.get("model"))
+
+
 def _procesar_prueba(img, local, perfil, verificar, contexto):
     confirmadas, dudas, lector = {}, {}, None
     if verificar:
         confirmadas, dudas, lector = prueba_completo.clasificar(
-            img, local, CATEGORIAS, perfil.verificadores, contexto=contexto)
+            img, local, CATEGORIAS, perfil.verificadores, contexto=contexto,
+            corroborar_reciclables=_corroborar_reciclables)
     elementos, problemas = [], []
     for key, fuentes in confirmadas.items():
         entrada = {'key': key, 'nombre': nombre_de(key), 'fuentes': fuentes, 'gravedad': None}

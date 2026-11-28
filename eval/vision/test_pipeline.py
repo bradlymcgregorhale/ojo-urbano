@@ -37,7 +37,8 @@ class PipelineTests(unittest.TestCase):
         self.internal = {'en_duda': ['retiro_escombros'],
                          'detalle': {'verificacion': {'activa': True, 'en_duda': []}}}
         self.server = types.SimpleNamespace(
-            CATEGORIAS={}, clasificar_local=lambda img: None, _hay_cuota=lambda: True,
+            CATEGORIAS={}, clasificar_local=lambda img: None, _corroborar_reciclables=lambda img: False,
+            _hay_cuota=lambda: True,
             PERFILES={'prueba': types.SimpleNamespace(version='version-prueba')}, _pool=None,
             procesar=lambda *a: self.internal, _publica=lambda r: self.public,
             _cacheable=lambda r: not r['en_duda'])

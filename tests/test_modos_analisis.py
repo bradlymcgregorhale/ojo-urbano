@@ -211,6 +211,51 @@ class Configuracion(unittest.TestCase):
                 lectores = list(perfil.verificadores[:2]) if set(tipos) != set(esperado) else [perfil.verificadores[1]]
                 self.assertTrue(all(v == lectores for v in fuentes.values()))
 
+    def test_cuerpo_verde_corroborado_en_la_misma_region(self):
+        import numpy as np
+        from revision_reciclables import _cuerpo_verde
+
+        puntajes = np.zeros((4, 4))
+        puntajes[:2, :2] = 6
+        rgb = np.full((56, 56, 3), 125, dtype='uint8')
+        rgb[28:, 28:] = (10, 170, 42)
+        self.assertFalse(_cuerpo_verde(puntajes, rgb))
+        rgb[:28, :28] = (10, 170, 42)
+        self.assertTrue(_cuerpo_verde(puntajes, rgb))
+        self.assertFalse(_cuerpo_verde(np.zeros((4, 4)), rgb))
+
+    def test_restablece_solo_secos_con_corroboracion_regional(self):
+        import prueba_completo as prueba
+        from unittest.mock import Mock
+
+        lateral, bilateral, secos = prueba.TIPOS
+        for reservas, contexto, apoyo, inventario, activar in (
+            (True, '', True, [bilateral], True),
+            (True, '', False, [bilateral], True),
+            (False, '', True, [bilateral], False),
+            (True, 'Hay dos contenedores.', True, [bilateral], False),
+            (True, '', True, [bilateral, secos], False),
+        ):
+            with self.subTest(reservas=reservas, contexto=contexto, apoyo=apoyo, inventario=inventario):
+                perfil = perfil_con_reservas() if reservas else perfiles()['prueba']
+                etapas = {'retiros': [], 'inicio': [], 'contenedores': [], 'tipos': inventario,
+                          'decision': [lateral, secos]}
+                def leer(modelo, texto, vistas, etapa, *args, **opciones):
+                    return {'confirmadas': dict.fromkeys(etapas[etapa], 'Cuerpo visible.'), 'dudosas': {}}
+
+                corrobora = Mock(return_value=apoyo)
+                img = Image.new('RGB', (48, 48))
+                local = {'probabilidades': [{'key': secos, 'score': .6}], 'predichas': []}
+                with M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer):
+                    fuentes, _, _ = prueba.clasificar(img, local, prueba.TIPOS, perfil.verificadores,
+                                                      contexto=contexto, corroborar_reciclables=corrobora)
+                self.assertEqual(corrobora.called, activar)
+                esperado = set(inventario) | ({secos} if activar and apoyo else set())
+                self.assertEqual(set(fuentes), esperado)
+                self.assertEqual(fuentes[bilateral], [perfil.verificadores[1]])
+                if activar and apoyo:
+                    self.assertEqual(fuentes[secos], [perfil.verificadores[0], 'modelo_local'])
+
     def test_inventario_corroborado_por_la_foto_y_el_modelo_local(self):
         import prueba_completo as prueba
 
