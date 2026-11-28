@@ -126,6 +126,51 @@ class Configuracion(unittest.TestCase):
                     M.liquidar_consulta(reserva, {'cost': float(reserva)})
                 self.assertEqual(M.caben_apoyos('rama_desprendida'), espera_apoyo)
 
+    def test_venta_requiere_saldo_y_evidencia_del_producto_en_la_calle(self):
+        import prueba_completo as prueba
+
+        modelo = 't/decision'
+        claves = ('manteros', 'ocupacion_comercial')
+        caja = 'Paquetes sobre una manta en la vereda.'
+        for decision, confirmado, saldo, activada, esperado in (
+            ('venta_en_via_publica', None, '.01', True, ['manteros']),
+            ('comercio_establecido', None, '.01', True, []),
+            ('sin_respaldo', None, '.01', True, []),
+            ('venta_en_via_publica', 'ocupacion_comercial', '.01', True, ['ocupacion_comercial']),
+            ('venta_en_via_publica', None, '.006', True, []),
+            ('venta_en_via_publica', None, '.01', False, []),
+        ):
+            with self.subTest(decision=decision, confirmado=confirmado, saldo=saldo, activada=activada):
+                reservas = dict(_RESERVAS, prueba_decision='.004', prueba_inicio='.001', prueba_retiros='.001')
+                if activada:
+                    reservas['prueba_venta'] = '.004'
+                perfil = M.cargar(V, {}, {'VERIFICADORES_PRUEBA': modelo + ',t/inicio,t/apoyo',
+                                          'PRUEBA_RESERVAS_USD': json.dumps(reservas)})['prueba']
+                self.assertIsNone(perfil.motivo)
+                llamadas = []
+
+                def responder(lector, mensajes, *, etapa, **opciones):
+                    reserva = M.reservar_consulta(etapa)
+                    M.liquidar_consulta(reserva, {'cost': .001})
+                    llamadas.append(etapa)
+                    if etapa == 'prueba_venta':
+                        self.assertEqual(lector, modelo)
+                        self.assertEqual(len(mensajes[1]['content']), 3)
+                        return json.dumps({'producto_y_ubicacion': caja, 'decision': decision})
+                    hallazgos = [{'key': confirmado, 'evidencia': caja}] if confirmado and etapa == 'prueba_decision' else []
+                    return json.dumps({'confirmadas': hallazgos, 'dudosas': [],
+                                       'pedidos': [{'key': 'manteros', 'respaldo': 'neutral'}]})
+
+                with M.usar(replace(perfil, saldo_prueba=Decimal(saldo))), patch.object(V, '_llamar', side_effect=responder):
+                    fuentes, _, lectura = prueba.clasificar(Image.new('RGB', (20, 20)),
+                        {'probabilidades': [{'key': 'manteros', 'score': .75}]},
+                        claves, perfil.verificadores, contexto='Consultan por un puesto.')
+                self.assertEqual(list(fuentes), esperado)
+                self.assertEqual(lectura['pedidos']['manteros'], 'neutral')
+                if 'manteros' in fuentes:
+                    self.assertEqual(fuentes['manteros'], [modelo])
+                self.assertEqual(llamadas.count('prueba_venta'), int(activada and not confirmado and saldo == '.01'))
+
     def test_reservas_incompletas_o_inviables_deshabilitan_solo_prueba(self):
         base = {'VERIFICADORES_PRUEBA': 't/decision,t/dirigidos,t/alcance'}
         sin_reservas = M.cargar(V, {}, base)

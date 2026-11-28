@@ -235,6 +235,26 @@ def _grupo(modelo, etapa, vistas):
     return _leer(modelo, texto, vistas, etapa, claves, esfuerzo='medium')
 
 
+def _venta_en_la_calle(modelo, vistas):
+    decisiones = ('venta_en_via_publica', 'comercio_establecido', 'sin_respaldo')
+    esquema = _objeto({'producto_y_ubicacion': _TEXTO, 'decision': {'type': 'string', 'enum': list(decisiones)}})
+    mensajes = [{'role': 'system', 'content': cargar_prompt('prueba/venta')},
+                {'role': 'user', 'content': vistas}]
+    try:
+        valor = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=480, intentos=1,
+                                          etapa='prueba_venta', esquema=esquema, esfuerzo='low'))
+        evidencia = valor.get('producto_y_ubicacion')
+        if valor.get('decision') not in decisiones or not isinstance(evidencia, str) or not evidencia.strip():
+            raise ValueError('Lectura de venta incompleta')
+        if valor['decision'] == 'venta_en_via_publica':
+            return V._texto_limpio(evidencia, V.EVID_MAX)
+    except modos.ConsultaSinSaldo:
+        pass
+    except (AttributeError, TypeError, ValueError, OSError):
+        modos.fallo('prueba_venta')
+    return None
+
+
 def _observaciones_previas(lecturas):
     observaciones, vistos = [], set()
     for lectura in lecturas:
@@ -441,6 +461,15 @@ def clasificar(img, local, categorias, modelos, *, contexto=''):
     votos_opacas = (retiros.get('solo_bolsas_opacas'), final.get('solo_bolsas_opacas'))
     _excluir_indicios_insuficientes(fuentes, confirmadas, dudas, pedidos, retiros,
                                     solo_opacas=True in votos_opacas and False not in votos_opacas)
+    reservas = modos.perfil_actual().reservas_prueba if modos.con_reservas() else {}
+    if (not fuentes and not confirmadas and scores.get('manteros', 0) >= .50
+            and 'prueba_venta' in reservas and pedidos.get('manteros') != 'contradice'
+            and not mercaderia_en_interior(dudas.get('manteros'))
+            and modos.caben_apoyos('prueba_venta')):
+        evidencia_venta = _venta_en_la_calle(sol, detalles)
+        if evidencia_venta:
+            fuentes['manteros'] = [sol]
+            confirmadas['manteros'] = evidencia_venta
     modelo = {'modelo': sol, 'ok': True,
               'categorias': [{'key': k, 'evidencia': e} for k, e in confirmadas.items()]}
     if 'pedidos' in final:
