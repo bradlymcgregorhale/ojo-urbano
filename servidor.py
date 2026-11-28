@@ -481,6 +481,8 @@ def _cacheable(respuesta):
         # confirmado" puede ser un corte transitorio, no un veredicto.
         if (veri.get("segunda_mirada") or {}).get("fallo"):
             return False
+        if (veri.get("revision_fragmentos") or {}).get("fallo"):
+            return False
         if (veri.get("alcance_escombros") or {}).get("fallo"):
             return False
         if (veri.get("contexto_obra_servicios") or {}).get("fallo"):
@@ -2836,6 +2838,7 @@ function renderResultado(d){
   if(d.modo)h+=`<div class="modo-nota">Modo de análisis: ${esc(nombresModos[d.modo]||d.modo)}</div>`;
   if(d.analisis_estado==='sin_verificacion')h+='<div class="tardesc">Sin verificación externa. Este resultado no confirma que la foto esté libre de problemas.</div>';
   else if(d.analisis_estado==='parcial')h+='<div class="tardesc">Análisis parcial: no se pudieron completar algunas verificaciones.</div>';
+  if((d.analisis_limitaciones||[]).includes('fragmentos_sin_distinguir'))h+='<div class="tardesc">Queda por revisar si los escombros son del cordón o si hay una pila aparte para retirar.</div>';
   if((d.analisis_limitaciones||[]).includes('corroboracion_insuficiente'))h+='<div class="tardesc">Quedan hallazgos pendientes de corroboración.</div>';
   const tiposContenedor={
     contenedor_secos:'reciclables / secos (verde)',

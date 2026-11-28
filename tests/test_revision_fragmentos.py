@@ -57,6 +57,21 @@ class FragmentosTests(unittest.TestCase):
                 self.assertEqual(r['problemas'], salida()['problemas'])
                 self.assertEqual(r['detalle']['verificacion']['revision_fragmentos']['estado'], 'revision')
 
+    def test_el_resultado_publica_que_queda_por_distinguir_sin_retirar_servicios(self):
+        perfil = M.Perfil('alto', R.MODELOS, 'prueba/arbitro', True, True, True, 'version')
+        for estados, parcial in [(('pila_independiente',) * 3, False),
+                                  (('pila_independiente', 'fragmentos_del_dano', 'indeterminado'), True),
+                                  (('pila_independiente',) * 2, True)]:
+            with self.subTest(estados=estados), M.usar(perfil):
+                lectura = revision(*estados)
+                lectura['fallo'] = len(estados) != 3
+                base = salida()
+                r = M.completar(R.aplicar(base, lectura))
+                self.assertEqual(r['problemas'], base['problemas'])
+                self.assertEqual(r['analisis_estado'], 'parcial' if parcial else 'completo')
+                self.assertEqual('fragmentos_sin_distinguir' in r['analisis_limitaciones'], parcial)
+                self.assertEqual('etapa_fallida' in r['analisis_limitaciones'], lectura['fallo'])
+
     def test_guardas_no_consultan_ni_modifican(self):
         alto = M.Perfil('alto', ('a', 'b', 'c'), '', False, False, False, 'prueba')
         medio = M.Perfil('medio', ('a', 'b'), '', False, False, False, 'prueba')
