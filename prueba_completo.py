@@ -384,12 +384,15 @@ def _decision(lecturas, scores, claves):
     return texto
 
 
-def _respaldo_alcance_escombros(lecturas):
+def _respaldo_alcance_escombros(lecturas, *, cascotes_sueltos=False):
     if not all(r is not None and r['ubicacion'] == 'publica'
-               and r['presentacion'] == 'sacos_portables_o_suelto'
-               and r['residuos_comunes_aparte'] == 'si' for r in lecturas):
+               and r['presentacion'] == 'sacos_portables_o_suelto' for r in lecturas):
         return None
     materiales = {r['material'] for r in lecturas}
+    if cascotes_sueltos and materiales == {'obra_visible'}:
+        return 'compatible'
+    if not all(r['residuos_comunes_aparte'] == 'si' for r in lecturas):
+        return None
     obra = set(MATERIALES_OBRA)
     if materiales <= obra:
         return 'compatible'
@@ -695,7 +698,14 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         alcances = V._map_modelos((luna, apoyo),
             lambda modelo: _leer(modelo, pregunta, foto, 'alcance', contar_alcance=falta_conteo))
         if all(isinstance(r, dict) for r in alcances):
-            respaldo = _respaldo_alcance_escombros(alcances)
+            # Con daño de pavimento falta distinguir una pila de los fragmentos de la rotura.
+            cuentas_informadas = {cuenta for cuenta in conteos_previos if cuenta is not None}
+            cascotes_sueltos = (not contexto and luna != apoyo and True not in votos_bolson
+                                and cuentas_informadas == {(0, False)}
+                                and 'retiro_escombros' in retiros.get('confirmadas', {})
+                                and 'retiro_escombros' in dudas
+                                and {'reparacion_bache', 'reparacion_cordon', 'reparacion_vereda'}.isdisjoint(fuentes))
+            respaldo = _respaldo_alcance_escombros(alcances, cascotes_sueltos=cascotes_sueltos)
             if respaldo == 'compatible':
                 fuentes['retiro_escombros'] = ['modelo_local', luna, apoyo]
             elif respaldo == 'neutral':
