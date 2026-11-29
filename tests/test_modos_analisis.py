@@ -261,15 +261,21 @@ class Configuracion(unittest.TestCase):
 
         lateral, bilateral, secos = prueba.TIPOS
         perfil = perfiles()['prueba']
-        for decision, recipientes, local, ultima, contexto, conservar in (
-            ([lateral, secos], [secos, lateral], [lateral, secos], [bilateral], '', True),
-            ([], [], ['recoleccion'], [bilateral], '', True),
-            ([], [], [], [bilateral], '', False),
-            ([secos], [secos], [lateral, secos], [bilateral], '', False),
-            ([secos], [], [secos], [bilateral], '', False),
-            ([secos], None, [secos], [bilateral], '', False),
-            ([secos], [secos], [secos], [bilateral], 'Hay un contenedor.', False),
-            ([secos], [secos], [secos], [secos], '', False),
+        for decision, recipientes, local, ultima, contexto, solo_lector, acuerdo in (
+            ([lateral, secos], [secos, lateral], [lateral, secos], [bilateral], '', [], [lateral, secos]),
+            ([], [], ['recoleccion'], [bilateral], '', [], []),
+            ([], [], [], [bilateral], '', [bilateral], []),
+            ([secos], [secos], [lateral, secos], [bilateral], '', [bilateral], []),
+            ([secos], [], [secos], [bilateral], '', [bilateral], []),
+            ([secos], None, [secos], [bilateral], '', [bilateral], []),
+            ([secos], [secos], [secos], [bilateral], 'Hay un contenedor.', [bilateral], []),
+            ([secos], [secos], [secos], [secos], '', [secos], []),
+            ([lateral], [lateral], [lateral, secos], [bilateral], '', [], [lateral]),
+            ([bilateral], [bilateral, secos], [bilateral], [lateral, secos], '', [secos], [bilateral]),
+            ([lateral], [bilateral], [lateral, secos], [bilateral], '', [bilateral], []),
+            ([lateral], [lateral], [lateral, bilateral], [bilateral], '', [bilateral], []),
+            ([lateral], [lateral], [lateral, secos], [lateral, bilateral], '', [lateral, bilateral], []),
+            ([lateral], [lateral], [lateral, secos], [bilateral], 'Hay un contenedor.', [bilateral], []),
         ):
             with self.subTest(decision=decision, recipientes=recipientes, local=local, contexto=contexto):
                 etapas = {'inicio': [], 'retiros': [], 'decision': decision, 'tipos': ultima,
@@ -286,8 +292,8 @@ class Configuracion(unittest.TestCase):
                     fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)), datos,
                                                       prueba.TIPOS, perfil.verificadores, contexto=contexto)
                 sol, luna, _ = perfil.verificadores
-                lectores = [sol, luna, 'modelo_local'] if conservar else [luna]
-                self.assertEqual(fuentes, dict.fromkeys(decision if conservar else ultima, lectores))
+                esperado = dict.fromkeys(solo_lector, [luna]) | dict.fromkeys(acuerdo, [sol, luna, 'modelo_local'])
+                self.assertEqual(fuentes, esperado)
 
     def test_venta_requiere_saldo_y_evidencia_del_producto_en_la_calle(self):
         import prueba_completo as prueba
