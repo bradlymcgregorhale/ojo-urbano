@@ -596,6 +596,7 @@ def _procesar_prueba(img, local, perfil, verificar, contexto):
     for key, fuentes in confirmadas.items():
         entrada = {'key': key, 'nombre': nombre_de(key), 'fuentes': fuentes, 'gravedad': None}
         if key == 'retiro_muebles':
+            entrada['objeto_tipo'] = lector.get('objeto_tipo')
             entrada['objetos'] = lector.get('objetos', [])
             entrada['objeto_cant'] = lector.get('objeto_cant')
         (elementos if key in verificador.PRESENCIA else problemas).append(entrada)
