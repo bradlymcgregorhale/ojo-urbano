@@ -909,6 +909,7 @@ class ApiModos(unittest.TestCase):
                                  ({'retiro_muebles'} if retiro else set()))
                 self.assertEqual(llamadas.count('prueba_vidrios'), int(indicio != 'Baldosas agrietadas.'))
                 if retiro:
+                    self.assertEqual(problemas['retiro_muebles']['objeto_tipo'], 'vidrios')
                     self.assertEqual(problemas['retiro_muebles']['objetos'], ['Vidrios rotos'])
                     self.assertIsNone(problemas['retiro_muebles']['objeto_cant'])
 
