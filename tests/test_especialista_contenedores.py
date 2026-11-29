@@ -24,6 +24,19 @@ class Inventario(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(E, 'MODELO', 'prueba/inventario'))
 
+    def test_los_lectores_reciben_la_misma_imagen_con_o_sin_comentario_jpeg(self):
+        nota = b'Nota privada de prueba'
+        base = Image.new('RGB', (160, 120), 'green')
+        archivo = io.BytesIO()
+        base.save(archivo, format='JPEG', comment=nota)
+        with Image.open(archivo) as original:
+            limpia = original.copy()
+            limpia.info.pop('comment')
+            for codificar in (V._imagen_data_url, E._imagen_url):
+                with self.subTest(lector=codificar.__module__):
+                    self.assertEqual(codificar(original), codificar(limpia))
+            self.assertEqual(original.info['comment'], nota)
+
     def test_vistas_mantienen_foto_completa_y_ejemplos_sin_mutar_original(self):
         foto = io.BytesIO(); Image.new('RGB', (100, 200), 'red').save(foto, format='JPEG')
         raw = foto.getvalue()

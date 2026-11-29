@@ -460,8 +460,10 @@ def _imagen_data_url(img, lado=None):
     """PIL.Image -> data URL JPEG reducida (menos tokens, misma señal)."""
     img = img.copy()
     img.thumbnail((lado or LADO_MAX, lado or LADO_MAX))
+    img = img.convert("RGB")
+    img.info = {}
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, format="JPEG", quality=85)
+    img.save(buf, format="JPEG", quality=85)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 

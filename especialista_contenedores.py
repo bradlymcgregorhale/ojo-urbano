@@ -21,6 +21,7 @@ PLANTILLA_SHA256 = '4d420e509f0ae3569cb83b6b88884722a761004e77eb940f6faeec34db2e
 def _imagen_url(imagen):
     copia = imagen.copy()
     copia.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+    copia.info = {}
     buffer = io.BytesIO()
     copia.save(buffer, format='JPEG', quality=92)
     return {'type': 'image_url', 'image_url': {'url':
