@@ -71,9 +71,19 @@ def _objeto(propiedades):
 
 
 _TEXTO = {'type': 'string'}
-_HALLAZGO = _objeto({'key': _TEXTO, 'evidencia': _TEXTO})
-_LECTURA = _objeto({campo: {'type': 'array', 'items': _HALLAZGO}
-                   for campo in ('confirmadas', 'dudosas')})
+
+
+def _esquema_lectura(clave):
+    hallazgo = _objeto({'key': clave, 'evidencia': _TEXTO})
+    return _objeto({campo: {'type': 'array', 'items': hallazgo} for campo in ESTADOS_LECTURA})
+
+
+_LECTURA = _esquema_lectura(_TEXTO)
+_VOLQUETE = 'volquete_mal_dispuesto'
+_LECTURA_VOLQUETE = _esquema_lectura({'type': 'string', 'enum': [_VOLQUETE]})
+_REGLA_VOLQUETE = (cargar_prompt('rubrica/categorias/volquete_mal_dispuesto')
+                   + '\nEvaluá únicamente ese servicio. Si sólo hay un contenedor municipal o si el '
+                     'volquete está bien ubicado y sin desbordar, devolvé las dos listas vacías.')
 _CAMPOS_RECUENTO = {'bolsas_visibles': {'type': ['integer', 'null']},
                   'bolsas_adicionales_posibles': {'type': ['boolean', 'null']}}
 _LECTURA_CON_RECUENTO = _objeto({
@@ -149,7 +159,7 @@ def _leer(modelo, texto, vistas, etapa, permitidas=None, esfuerzo='low', *, cont
     nombre = 'prueba_' + etapa
     try:
         schema = _ALCANCE if permitidas is None else {
-            'retiros': _LECTURA_CON_RECUENTO, 'decision': _LECTURA_FINAL,
+            'retiros': _LECTURA_CON_RECUENTO, 'decision': _LECTURA_FINAL, 'volquete': _LECTURA_VOLQUETE,
         }.get(etapa, _LECTURA)
         if contar_alcance:
             schema = _ALCANCE_CON_RECUENTO
@@ -735,6 +745,16 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         if evidencia_venta:
             fuentes['manteros'] = [sol]
             confirmadas['manteros'] = evidencia_venta
+    if (not contexto and _VOLQUETE in claves and _VOLQUETE not in fuentes
+            and 'contenedor_desbordado' not in fuentes
+            and any(re.search(r'\bvolquetes?\b', lectura[estado].get('contenedor_desbordado', ''), re.I)
+                    for lectura in previas for estado in ESTADOS_LECTURA)
+            and (not modos.con_reservas() or 'prueba_volquete' in reservas)
+            and modos.caben_apoyos('prueba_volquete')):
+        revision = _leer(luna, _REGLA_VOLQUETE, foto, 'volquete', (_VOLQUETE,))
+        if revision and _VOLQUETE in revision['confirmadas']:
+            confirmadas[_VOLQUETE] = revision['confirmadas'][_VOLQUETE]
+            fuentes[_VOLQUETE] = [luna]
     evidencia_vidrios = next((confirmadas[k] for k in ('barrido', 'recoleccion', 'retiro_escombros')
                               if k in fuentes and _VIDRIO_ROTO.search(V._norm_texto(confirmadas.get(k, '')))), '')
     retiro_vidrios = (not contexto and 'retiro_muebles' in claves and 'retiro_muebles' not in fuentes
