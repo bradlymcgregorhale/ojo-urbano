@@ -269,6 +269,56 @@ _VIDRIO_ROTO = re.compile(
 )
 
 
+_RASGOS_CUERPO = {
+    'fraccion': ['humedos', 'secos', 'indeterminada'],
+    'pared': ['negra_o_grafito', 'gris', 'verde', 'indeterminada'],
+    'herraje': ['tubo_exterior_dobla_base', 'montante_unido_a_pivote', 'herraje_bilateral', 'otro_o_indeterminado'],
+}
+_CUERPO = _objeto({'posicion': _TEXTO, **{
+    k: {'type': 'string', 'enum': v} for k, v in _RASGOS_CUERPO.items()}, 'detalle': _TEXTO})
+_CUERPOS = _objeto({'cuerpos': {'type': 'array', 'items': _CUERPO}})
+
+
+def _inventario_corroborado(cuerpos, actuales, locales):
+    lateral, bilateral, secos = TIPOS
+    if not isinstance(cuerpos, list):
+        raise ValueError('Faltan los cuerpos observados')
+    for c in cuerpos:
+        if (not isinstance(c, dict) or any(c.get(k) not in v for k, v in _RASGOS_CUERPO.items())
+                or any(not isinstance(c.get(k), str) for k in ('posicion', 'detalle'))):
+            raise ValueError('Lectura de contenedores incompleta')
+    fracciones = {c['fraccion'] for c in cuerpos}
+    if 'indeterminada' in fracciones or (secos in actuales and 'secos' not in fracciones):
+        return actuales
+    humedos = [c for c in cuerpos if c['fraccion'] == 'humedos']
+    if not any(c['pared'] == 'negra_o_grafito' and c['posicion'].strip() and c['detalle'].strip()
+               and c['herraje'] in ('tubo_exterior_dobla_base', 'montante_unido_a_pivote') for c in humedos):
+        return actuales
+    if bilateral in actuales:
+        if len(humedos) == 1:
+            return actuales if bilateral in locales else (actuales - {bilateral}) | {lateral}
+        if not any(c['pared'] == 'gris' and c['herraje'] == 'herraje_bilateral' for c in humedos):
+            return actuales
+    return actuales | {lateral}
+
+
+def corroborar_cuerpo_humedos(modelo, img, actuales, locales):
+    etapa = 'prueba_cuerpo_humedos'
+    if not modos.caben_apoyos(etapa, opcional=True):
+        return actuales
+    mensajes = [{'role': 'system', 'content': cargar_prompt('prueba/cuerpo_humedos')},
+                {'role': 'user', 'content': _vistas(img)}]
+    try:
+        respuesta = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=1280, intentos=1,
+                                              etapa=etapa, esquema=_CUERPOS, esfuerzo='low'))
+        return _inventario_corroborado(respuesta.get('cuerpos'), actuales, locales)
+    except modos.ConsultaSinSaldo:
+        pass
+    except (AttributeError, TypeError, ValueError, OSError):
+        modos.fallo(etapa)
+    return actuales
+
+
 def _hay_vidrios_descartados(modelo, vistas):
     estados = {
         'vidrio': ['fragmentos_en_via_publica', 'entero_o_montado', 'sin_fragmentos', 'indeterminado'],
@@ -655,6 +705,7 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
             if pedidos.get(cordon) == 'compatible':
                 pedidos[cordon] = 'neutral'
     fuentes = {k: [sol] for k in confirmadas}
+    revisar_humedos = False
     tipo_actual = set(confirmadas).intersection(TIPOS)
     ranking = sorted(((scores.get(k, 0), k) for k in TIPOS), reverse=True)
     dominante = ranking[0][0] >= .985 and ranking[1][0] < .20
@@ -700,6 +751,8 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
                     and 'contenedor_secos' not in inventario and corroborar_reciclables is not None
                     and corroborar_reciclables(img)):
                 fuentes['contenedor_secos'] = [sol, 'modelo_local']
+            revisar_humedos = (not contexto and apoyo != luna and TIPOS[0] in tipos_locales
+                               and TIPOS[0] not in fuentes)
     reparacion = 'reparacion_contenedor'
     if (not contexto and 'contenedor_secos' in fuentes and reparacion in fuentes
             and _solo_bordes_de_boca(confirmadas[reparacion], previas)
@@ -796,6 +849,8 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         confirmadas['retiro_muebles'] = evidencia_vidrios
     modelo = {'modelo': sol, 'ok': True,
               'categorias': [{'key': k, 'evidencia': e} for k, e in confirmadas.items()]}
+    if revisar_humedos:
+        modelo['_revisar_cuerpo_humedos'] = True
     if retiro_vidrios:
         modelo['objeto_tipo'] = 'vidrios'
     if 'pedidos' in final:
