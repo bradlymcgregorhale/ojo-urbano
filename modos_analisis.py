@@ -74,7 +74,7 @@ class Perfil:
 
 def _leer_reservas_prueba(texto):
     valores = json.loads(texto, parse_float=Decimal)
-    if not isinstance(valores, dict) or valores.keys() - {'prueba_venta', 'prueba_vidrios', 'prueba_volquete', 'prueba_cuerpo_humedos'} != _ETAPAS_PRUEBA:
+    if not isinstance(valores, dict) or valores.keys() - {'prueba_venta', 'prueba_vidrios', 'prueba_reciclables_borde', 'prueba_volquete', 'prueba_cuerpo_humedos'} != _ETAPAS_PRUEBA:
         raise ValueError('Faltan reservas para el modo de prueba')
     chapas = valores['leer_chapa']
     if isinstance(chapas, dict):
