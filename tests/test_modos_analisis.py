@@ -39,6 +39,26 @@ def perfiles():
 
 
 class Configuracion(unittest.TestCase):
+    def test_revisar_herraje_con_acuerdo_visual_sin_voto_local(self):
+        import prueba_completo as prueba
+
+        lateral, bilateral, seco = prueba.TIPOS
+        perfil = perfiles()['prueba']
+        for local, primera, contexto, esperadas in (
+                ([seco], [lateral, seco], '', list(perfil.verificadores[:2])),
+                ([bilateral], [lateral], '', []),
+                ([], [seco], '', []),
+                ([], [lateral], 'Hay un contenedor.', [])):
+            etapas = {'inicio': [], 'retiros': [], 'contenedores': primera,
+                      'decision': [lateral], 'tipos': [bilateral, seco]}
+            def leer(modelo, texto, fotos, etapa, *args, **opciones):
+                return {'confirmadas': dict.fromkeys(etapas[etapa], 'Recipiente visible.'), 'dudosas': {}}
+            with self.subTest(local=local, primera=primera, contexto=contexto), M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer):
+                _, _, lector = prueba.clasificar(Image.new('RGB', (20, 20)),
+                    {'probabilidades': [{'key': lateral, 'score': .6}], 'predichas': [{'key': k} for k in local]},
+                    prueba.TIPOS, perfil.verificadores, contexto=contexto)
+                self.assertEqual(lector.get('_fuentes_para_herraje', []), esperadas)
+
     def test_herraje_del_mismo_cuerpo_y_contenedores_distintos(self):
         import prueba_completo as prueba
 
