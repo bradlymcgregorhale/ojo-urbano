@@ -746,6 +746,8 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         confirmadas['retiro_muebles'] = evidencia_vidrios
     modelo = {'modelo': sol, 'ok': True,
               'categorias': [{'key': k, 'evidencia': e} for k, e in confirmadas.items()]}
+    if retiro_vidrios:
+        modelo['objeto_tipo'] = 'vidrios'
     if 'pedidos' in final:
         modelo['pedidos'] = final['pedidos']
     if (sol != luna and pedidos.get(ocupacion) == 'compatible' and ocupacion in dudas
