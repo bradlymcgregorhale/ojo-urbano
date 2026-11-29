@@ -240,6 +240,37 @@ def _grupo(modelo, etapa, vistas):
     return _leer(modelo, texto, vistas, etapa, claves, esfuerzo=esfuerzo)
 
 
+_VIDRIO_ROTO = re.compile(
+    r'\b(?:vidrios? (?:rotos?|quebrados?|astillados?)|cristal(?:es)? rotos?|'
+    r'(?:fragmentos?|trozos?|pedazos?|restos?) de (?:vidrios?|cristal(?:es)?))\b'
+)
+
+
+def _hay_vidrios_descartados(modelo, vistas):
+    estados = {
+        'vidrio': ['fragmentos_en_via_publica', 'entero_o_montado', 'sin_fragmentos', 'indeterminado'],
+        'residuos': ['descarte_domestico_aparte', 'solo_dispersos_o_vidrio', 'no_se_ven', 'indeterminado'],
+        'obra': ['pila_de_obra_aparte', 'sin_otra_pila_visible', 'indeterminado'],
+    }
+    esquema = _objeto({'observacion': _TEXTO, **{
+        k: {'type': 'string', 'enum': opciones} for k, opciones in estados.items()}})
+    mensajes = [{'role': 'system', 'content': cargar_prompt('prueba/vidrios')},
+                {'role': 'user', 'content': vistas}]
+    try:
+        valor = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=450, intentos=1,
+                                          etapa='prueba_vidrios', esquema=esquema, esfuerzo='low'))
+        if (not isinstance(valor, dict) or not isinstance(valor.get('observacion'), str)
+                or not valor['observacion'].strip() or any(valor.get(k) not in opciones
+                                                          for k, opciones in estados.items())):
+            raise ValueError('Lectura de vidrios incompleta')
+        return valor['vidrio'] == 'fragmentos_en_via_publica'
+    except modos.ConsultaSinSaldo:
+        pass
+    except (AttributeError, TypeError, ValueError, OSError):
+        modos.fallo('prueba_vidrios')
+    return False
+
+
 def _venta_en_la_calle(modelo, vistas):
     decisiones = ('venta_en_via_publica', 'comercio_establecido', 'sin_respaldo')
     esquema = _objeto({'producto_y_ubicacion': _TEXTO, 'decision': {'type': 'string', 'enum': list(decisiones)}})
@@ -688,6 +719,15 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         if evidencia_venta:
             fuentes['manteros'] = [sol]
             confirmadas['manteros'] = evidencia_venta
+    evidencia_vidrios = next((confirmadas[k] for k in ('barrido', 'recoleccion', 'retiro_escombros')
+                              if k in fuentes and _VIDRIO_ROTO.search(V._norm_texto(confirmadas.get(k, '')))), '')
+    retiro_vidrios = (not contexto and 'retiro_muebles' in claves and 'retiro_muebles' not in fuentes
+                      and sol != luna and bool(evidencia_vidrios)
+                      and (not modos.con_reservas() or 'prueba_vidrios' in reservas)
+                      and modos.caben_apoyos('prueba_vidrios') and _hay_vidrios_descartados(luna, foto))
+    if retiro_vidrios:
+        fuentes['retiro_muebles'] = [sol, luna]
+        confirmadas['retiro_muebles'] = evidencia_vidrios
     modelo = {'modelo': sol, 'ok': True,
               'categorias': [{'key': k, 'evidencia': e} for k, e in confirmadas.items()]}
     if 'pedidos' in final:
@@ -698,6 +738,6 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     if 'retiro_escombros' in fuentes or (pila_corroborada and recuento and recuento['bolsas_fuentes'] >= 2):
         modelo['recuento_escombros'] = recuento
     if 'retiro_muebles' in fuentes:
-        modelo['objetos'] = final.get('objetos', [])
-        modelo['objeto_cant'] = final.get('objeto_cant')
+        modelo['objetos'] = ['Vidrios rotos'] if retiro_vidrios else final.get('objetos', [])
+        modelo['objeto_cant'] = None if retiro_vidrios else final.get('objeto_cant')
     return fuentes, {k: e for k, e in dudas.items() if k not in fuentes}, modelo

@@ -84,7 +84,7 @@ class Perfil:
 
 def _leer_reservas_prueba(texto):
     valores = json.loads(texto, parse_float=Decimal)
-    if not isinstance(valores, dict) or valores.keys() - {'prueba_venta', 'prueba_bolsas_poda'} != _ETAPAS_PRUEBA:
+    if not isinstance(valores, dict) or valores.keys() - {'prueba_venta', 'prueba_bolsas_poda', 'prueba_vidrios'} != _ETAPAS_PRUEBA:
         raise ValueError('Faltan reservas para el modo de prueba')
     chapas = valores['leer_chapa']
     if isinstance(chapas, dict):
@@ -106,7 +106,7 @@ def _leer_proveedor_prueba(texto):
     valores = json.loads(texto)
     etapas = {etapa for etapa in _ETAPAS_PRUEBA if etapa.startswith('prueba_')}
     if (not isinstance(valores, dict) or 'predeterminado' not in valores
-            or valores.keys() - (etapas | {'predeterminado', 'prueba_venta', 'prueba_bolsas_poda'})
+            or valores.keys() - (etapas | {'predeterminado', 'prueba_venta', 'prueba_bolsas_poda', 'prueba_vidrios'})
             or any(not isinstance(v, str) or not _PROVEEDOR_OPENROUTER.fullmatch(v)
                    for v in valores.values())):
         raise ValueError('Proveedores de prueba inválidos')
