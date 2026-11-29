@@ -353,6 +353,67 @@ class Configuracion(unittest.TestCase):
         self.assertTrue(_cuerpo_verde(puntajes, rgb))
         self.assertFalse(_cuerpo_verde(np.zeros((4, 4)), rgb))
 
+    def test_el_lector_del_borde_necesita_un_lado_y_un_cuerpo_verde(self):
+        import prueba_completo as prueba
+
+        seco = 'contenedor_secos'
+        imagen = Image.new('L', (5, 3))
+        imagen.putdata(list(range(5)) * 3)
+        valido = dict(objeto='contenedor_municipal', pigmento='verde_reciclaje',
+                      rasgo='boca', mismo_objeto='si', evidencia='Boca verde del contenedor.')
+        for final, inicial, saldo, cambios, lado, esperado in (
+                ('izquierda', 'izquierdo', True, {}, 0, True),
+                ('derecho', 'derecha', True, {}, 2, True),
+                ('izquierda', 'derecha', True, {}, None, False),
+                ('derecha', None, True, {}, None, False),
+                ('borde', 'fondo', True, {}, None, False),
+                ('derecha', 'derecha', False, {}, None, False),
+                ('derecha', 'derecha', True, {'objeto': 'otro'}, 2, False),
+                ('derecha', 'derecha', True, {'pigmento': 'gris_negro_oliva'}, 2, False),
+                ('derecha', 'derecha', True, {'rasgo': 'sin_rasgo'}, 2, False),
+                ('derecha', 'derecha', True, {'mismo_objeto': 'no'}, 2, False),
+                ('derecha', 'derecha', True, {'evidencia': ''}, 2, False)):
+            with self.subTest(final=final, inicial=inicial, cambios=cambios, saldo=saldo):
+                previas = ({'confirmadas': {seco: inicial} if inicial else {}}, None)
+                with patch.object(M, 'caben_apoyos', return_value=saldo), \
+                        patch.object(prueba, '_vistas', side_effect=lambda foto: [foto]), \
+                        patch.object(V, '_llamar', return_value=json.dumps(valido | cambios)) as llamar, \
+                        patch.object(M, 'fallo') as fallo:
+                    self.assertEqual(prueba._reciclable_en_el_borde('lector', imagen, {seco: final}, previas), esperado)
+                self.assertEqual(llamar.call_count, int(lado is not None))
+                self.assertEqual(fallo.called, cambios.get('evidencia') == '')
+                if lado is not None:
+                    completa, mitad = llamar.call_args.args[1][1]['content']
+                    self.assertIs(completa, imagen)
+                    self.assertEqual(mitad.size, (3, 3))
+                    self.assertEqual(mitad.getpixel((0, 0)), lado)
+                    self.assertEqual(llamar.call_args.kwargs['intentos'], 1)
+
+    def test_el_reciclable_del_borde_conserva_el_tipo_de_humedos(self):
+        import prueba_completo as prueba
+
+        lateral, bilateral, seco = prueba.TIPOS
+        perfil = perfiles()['prueba']
+        for contexto, inventario, apoyo, consultar in (
+                ('', lateral, True, True), ('', lateral, False, True),
+                ('Hay dos contenedores.', lateral, True, False), ('', bilateral, True, False)):
+            with self.subTest(contexto=contexto, inventario=inventario, apoyo=apoyo):
+                etapas = {'retiros': [], 'inicio': [seco], 'contenedores': [lateral, seco],
+                          'decision': [lateral, seco], 'tipos': [inventario]}
+                def leer(modelo, texto, fotos, etapa, *args, **opciones):
+                    return {'confirmadas': dict.fromkeys(etapas[etapa], 'Cuerpo a la derecha.'), 'dudosas': {}}
+
+                with M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer), \
+                        patch.object(prueba, '_reciclable_en_el_borde', return_value=apoyo) as lector:
+                    fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)),
+                        {'probabilidades': [{'key': lateral, 'score': .6}]},
+                        prueba.TIPOS, perfil.verificadores, contexto=contexto)
+                esperado = {inventario: [perfil.verificadores[1]]}
+                if consultar and apoyo:
+                    esperado[seco] = list(perfil.verificadores[:2])
+                self.assertEqual(fuentes, esperado)
+                self.assertEqual(lector.called, consultar)
+
     def test_restablece_solo_secos_con_corroboracion_regional(self):
         import prueba_completo as prueba
         from unittest.mock import Mock

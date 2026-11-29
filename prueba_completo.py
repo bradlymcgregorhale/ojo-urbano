@@ -307,6 +307,46 @@ def corroborar_cuerpo_humedos(modelo, img, actuales, locales):
     return actuales
 
 
+def _reciclable_en_el_borde(modelo, img, final, previas):
+    secos = 'contenedor_secos'
+    evidencias = [lectura['confirmadas'][secos] for lectura in previas
+                  if lectura and secos in lectura['confirmadas']]
+    if not evidencias:
+        return False
+    evidencias.append(final[secos])
+    lados = set(re.findall(r'\b(izquierd|derech)[ao]s?\b', ' '.join(evidencias).lower()))
+    etapa = 'prueba_reciclables_borde'
+    if len(lados) != 1 or not modos.caben_apoyos(etapa, opcional=True):
+        return False
+
+    ancho, alto = img.size
+    x0, x1 = (0, (ancho + 1) // 2) if 'izquierd' in lados else (ancho // 2, ancho)
+    vistas = _vistas(img) + _vistas(img.crop((x0, 0, x1, alto)))
+    estados = {
+        'objeto': ['contenedor_municipal', 'tacho_particular', 'volquete', 'otro', 'indeterminado'],
+        'pigmento': ['verde_reciclaje', 'gris_negro_oliva', 'otro', 'indeterminado'],
+        'rasgo': ['boca', 'tapa', 'carcasa', 'sin_rasgo'],
+        'mismo_objeto': ['si', 'no', 'indeterminado'],
+    }
+    esquema = _objeto({**{k: {'type': 'string', 'enum': v} for k, v in estados.items()},
+                       'evidencia': _TEXTO})
+    mensajes = [{'role': 'system', 'content': cargar_prompt('prueba/reciclables_borde')},
+                {'role': 'user', 'content': vistas}]
+    try:
+        valor = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=520, intentos=1,
+                                          etapa=etapa, esquema=esquema, esfuerzo='low'))
+        if (not isinstance(valor, dict) or any(valor.get(k) not in v for k, v in estados.items())
+                or not isinstance(valor.get('evidencia'), str) or not valor['evidencia'].strip()):
+            raise ValueError('Lectura del borde incompleta')
+        return (valor['objeto'] == 'contenedor_municipal' and valor['pigmento'] == 'verde_reciclaje'
+                and valor['rasgo'] != 'sin_rasgo' and valor['mismo_objeto'] == 'si')
+    except modos.ConsultaSinSaldo:
+        pass
+    except (AttributeError, TypeError, ValueError, OSError):
+        modos.fallo(etapa)
+    return False
+
+
 def _hay_vidrios_descartados(modelo, vistas):
     estados = {
         'vidrio': ['fragmentos_en_via_publica', 'entero_o_montado', 'sin_fragmentos', 'indeterminado'],
@@ -719,6 +759,11 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
                     and 'contenedor_secos' not in inventario and corroborar_reciclables is not None
                     and corroborar_reciclables(img)):
                 fuentes['contenedor_secos'] = [sol, 'modelo_local']
+            if (not contexto and sol != luna and 'contenedor_secos' in tipo_actual
+                    and 'contenedor_secos' not in fuentes and len(humedo) == 1
+                    and set(tipos['confirmadas']) == humedo and fuentes.keys() & set(TIPOS) == humedo
+                    and _reciclable_en_el_borde(luna, img, confirmadas, (inicio, contenedores))):
+                fuentes['contenedor_secos'] = [sol, luna]
             lateral, bilateral, _ = TIPOS
             if not contexto and apoyo != luna and lateral not in fuentes:
                 if lateral in tipos_locales:
