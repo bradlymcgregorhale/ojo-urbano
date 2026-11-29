@@ -916,7 +916,8 @@ class ApiModos(unittest.TestCase):
                 ('Bolsas por encima del volquete.', None, 'confirmadas', True),
                 ('Bolsas por encima del volquete.', None, 'dudosas', True),
                 ('Bolsas por encima del volquete.', 'contenedor_secos', 'confirmadas', False),
-                ('Bolsas que asoman por la boca municipal.', None, 'confirmadas', False)):
+                ('Bolsas sobre el borde del recipiente azul.', None, 'confirmadas', True),
+                ('Bolsas que asoman por la boca municipal.', None, 'sin_volquete', True)):
             with self.subTest(evidencia=evidencia, tipo=tipo, revision=revision):
                 consultas = []
 
@@ -932,7 +933,8 @@ class ApiModos(unittest.TestCase):
                     if etapa == 'prueba_volquete':
                         consultas.append(etapa)
                         self.assertIn('único recipiente desbordado', mensajes[0]['content'])
-                        datos[revision].append({'key': volquete, 'evidencia': 'Bolsas sobre el borde.'})
+                        if revision != 'sin_volquete':
+                            datos[revision].append({'key': volquete, 'evidencia': 'Bolsas sobre el borde.'})
                     return json.dumps(datos)
 
                 with patch.object(self.S, '_cache', __import__('collections').OrderedDict()), patch.object(
