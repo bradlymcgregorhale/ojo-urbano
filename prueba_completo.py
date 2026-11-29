@@ -705,7 +705,7 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
             if pedidos.get(cordon) == 'compatible':
                 pedidos[cordon] = 'neutral'
     fuentes = {k: [sol] for k in confirmadas}
-    revisar_humedos = False
+    fuentes_para_herraje = []
     tipo_actual = set(confirmadas).intersection(TIPOS)
     ranking = sorted(((scores.get(k, 0), k) for k in TIPOS), reverse=True)
     dominante = ranking[0][0] >= .985 and ranking[1][0] < .20
@@ -751,8 +751,13 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
                     and 'contenedor_secos' not in inventario and corroborar_reciclables is not None
                     and corroborar_reciclables(img)):
                 fuentes['contenedor_secos'] = [sol, 'modelo_local']
-            revisar_humedos = (not contexto and apoyo != luna and TIPOS[0] in tipos_locales
-                               and TIPOS[0] not in fuentes)
+            lateral, bilateral, _ = TIPOS
+            if not contexto and apoyo != luna and lateral not in fuentes:
+                if lateral in tipos_locales:
+                    fuentes_para_herraje = ['modelo_local']
+                elif (bilateral in fuentes and bilateral not in tipos_locales
+                      and lateral in tipo_actual & tipos_del_lector and len({sol, luna, apoyo}) == 3):
+                    fuentes_para_herraje = [sol, luna]
     reparacion = 'reparacion_contenedor'
     if (not contexto and 'contenedor_secos' in fuentes and reparacion in fuentes
             and _solo_bordes_de_boca(confirmadas[reparacion], previas)
@@ -849,8 +854,8 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         confirmadas['retiro_muebles'] = evidencia_vidrios
     modelo = {'modelo': sol, 'ok': True,
               'categorias': [{'key': k, 'evidencia': e} for k, e in confirmadas.items()]}
-    if revisar_humedos:
-        modelo['_revisar_cuerpo_humedos'] = True
+    if fuentes_para_herraje:
+        modelo['_fuentes_para_herraje'] = fuentes_para_herraje
     if retiro_vidrios:
         modelo['objeto_tipo'] = 'vidrios'
     if 'pedidos' in final:
