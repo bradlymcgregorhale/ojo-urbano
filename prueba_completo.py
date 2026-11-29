@@ -63,6 +63,7 @@ def _esquema_lectura(clave):
 
 _LECTURA = _esquema_lectura(_TEXTO)
 _VOLQUETE = 'volquete_mal_dispuesto'
+_NOMBRE_VOLQUETE = re.compile(r'\bvolquetes?\b', re.I)
 _LECTURA_VOLQUETE = _esquema_lectura({'type': 'string', 'enum': [_VOLQUETE]})
 _REGLA_VOLQUETE = (cargar_prompt('rubrica/categorias/volquete_mal_dispuesto')
                    + '\nEvaluá únicamente ese servicio. Si sólo hay un contenedor municipal o si el '
@@ -729,16 +730,27 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         if evidencia_venta:
             fuentes['manteros'] = [sol]
             confirmadas['manteros'] = evidencia_venta
+    desborde = 'contenedor_desbordado'
+    desborde_del_volquete = (desborde in fuentes and not any(tipo in fuentes for tipo in TIPOS)
+                             and _NOMBRE_VOLQUETE.search(confirmadas.get(desborde, '')) is not None)
     if (not contexto and _VOLQUETE in claves and _VOLQUETE not in fuentes
-            and 'contenedor_desbordado' not in fuentes
-            and any(re.search(r'\bvolquetes?\b', lectura[estado].get('contenedor_desbordado', ''), re.I)
+            and (desborde not in fuentes or desborde_del_volquete)
+            and any(_NOMBRE_VOLQUETE.search(lectura[estado].get(desborde, ''))
                     for lectura in previas for estado in ESTADOS_LECTURA)
             and (not modos.con_reservas() or 'prueba_volquete' in reservas)
             and modos.caben_apoyos('prueba_volquete')):
-        revision = _leer(luna, _REGLA_VOLQUETE, foto, 'volquete', (_VOLQUETE,))
+        regla = _REGLA_VOLQUETE
+        if desborde_del_volquete:
+            regla += (' Confirmá sólo si el único recipiente desbordado es el volquete. '
+                      'Si también hay un contenedor municipal desbordado o no se distingue '
+                      'cuál rebalsa, dejá la atribución en duda.')
+        revision = _leer(luna, regla, foto, 'volquete', (_VOLQUETE,))
         if revision and _VOLQUETE in revision['confirmadas']:
             confirmadas[_VOLQUETE] = revision['confirmadas'][_VOLQUETE]
             fuentes[_VOLQUETE] = [luna]
+            if desborde_del_volquete:
+                fuentes.pop(desborde)
+                confirmadas.pop(desborde)
     evidencia_vidrios = next((confirmadas[k] for k in ('barrido', 'recoleccion', 'retiro_escombros')
                               if k in fuentes and _VIDRIO_ROTO.search(V._norm_texto(confirmadas.get(k, '')))), '')
     retiro_vidrios = (not contexto and 'retiro_muebles' in claves and 'retiro_muebles' not in fuentes

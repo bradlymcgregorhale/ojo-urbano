@@ -992,6 +992,40 @@ class ApiModos(unittest.TestCase):
                 self.assertEqual(problemas, {'barrido', volquete} if confirmado else {'barrido'})
                 self.assertEqual(llamadas.count('prueba_volquete'), int(consulta))
 
+    def test_desborde_del_volquete_exige_un_unico_recipiente_antes_de_cambiar_la_clave(self):
+        municipal = 'contenedor_desbordado'
+        volquete = 'volquete_mal_dispuesto'
+        for evidencia, tipo, revision, esperar_consulta in (
+                ('Bolsas por encima del volquete.', None, 'confirmadas', True),
+                ('Bolsas por encima del volquete.', None, 'dudosas', True),
+                ('Bolsas por encima del volquete.', 'contenedor_secos', 'confirmadas', False),
+                ('Bolsas que asoman por la boca municipal.', None, 'confirmadas', False)):
+            with self.subTest(evidencia=evidencia, tipo=tipo, revision=revision):
+                consultas = []
+
+                def responder(modelo, mensajes, **opciones):
+                    etapa = opciones['etapa']
+                    datos = {'confirmadas': [], 'dudosas': []}
+                    if etapa == 'prueba_inicio':
+                        datos['confirmadas'].append({'key': municipal, 'evidencia': 'Volquete lleno.'})
+                    if etapa == 'prueba_decision':
+                        datos['confirmadas'].append({'key': municipal, 'evidencia': evidencia})
+                        if tipo:
+                            datos['confirmadas'].append({'key': tipo, 'evidencia': 'Contenedor verde.'})
+                    if etapa == 'prueba_volquete':
+                        consultas.append(etapa)
+                        self.assertIn('único recipiente desbordado', mensajes[0]['content'])
+                        datos[revision].append({'key': volquete, 'evidencia': 'Bolsas sobre el borde.'})
+                    return json.dumps(datos)
+
+                with patch.object(self.S, '_cache', __import__('collections').OrderedDict()), patch.object(
+                        V, '_llamar', side_effect=responder):
+                    salida = self.post('prueba').json()
+                self.assertEqual(len(consultas), int(esperar_consulta))
+                claves = {p['key'] for campo in ('problemas', 'elementos_detectados') for p in salida[campo]}
+                esperadas = {volquete if esperar_consulta and revision == 'confirmadas' else municipal}
+                self.assertEqual(claves, esperadas | ({tipo} if tipo else set()))
+
     def test_vidrios_sueltos_necesitan_respaldo_y_conservan_los_otros_servicios(self):
         for indicio, vidrio, retiro in (
                 ('Fragmentos de vidrio sobre la vereda.', 'fragmentos_en_via_publica', True),
