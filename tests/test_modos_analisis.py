@@ -39,6 +39,42 @@ def perfiles():
 
 
 class Configuracion(unittest.TestCase):
+    def test_cascotes_sueltos_sin_basura_aparte(self):
+        import prueba_completo as prueba
+
+        clave = 'retiro_escombros'
+        local = {'probabilidades': [{'key': clave, 'score': .99}], 'escombros_mixtos': .99}
+        for material, dirigida, decision, dana_piso, esperado in (
+                ('obra_visible', (0, False), (0, False), False, True),
+                ('obra_visible', None, (0, False), False, True),
+                ('obra_visible', (0, False), None, False, True),
+                ('obra_visible', None, None, False, False),
+                ('tapado_o_ambiguo', (0, False), (0, False), False, False),
+                ('obra_visible', (1, False), (0, False), False, False),
+                ('obra_visible', (0, False), (0, True), False, False),
+                ('obra_visible', (0, False), (0, False), True, False)):
+            def leer(modelo, texto, vistas, etapa, *args, **kwargs):
+                if etapa == 'alcance':
+                    return {'ubicacion': 'publica', 'presentacion': 'sacos_portables_o_suelto',
+                            'material': material if modelo == 'apoyo' else 'obra_visible',
+                            'residuos_comunes_aparte': 'no'}
+                if etapa == 'retiros':
+                    return {'confirmadas': {clave: 'Cascotes sueltos sobre los adoquines.'},
+                            'dudosas': {}, 'recuento': dirigida}
+                if etapa == 'decision':
+                    piso = {'reparacion_bache': 'Fragmentos al borde del pozo.'} if dana_piso else {}
+                    return {'confirmadas': piso, 'dudosas': {clave: 'Fragmentos junto al cordón.'},
+                            'recuento': decision}
+                return {'confirmadas': {}, 'dudosas': {}}
+
+            with self.subTest(material=material, cuentas=(dirigida, decision), dano=dana_piso), patch.object(
+                    prueba, '_leer', side_effect=leer):
+                fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (24, 24)), local,
+                    (clave, 'reparacion_bache'), ('decision', 'dirigido', 'apoyo'))
+            self.assertEqual(clave in fuentes, esperado)
+            self.assertEqual(clave in dudas, not esperado)
+            self.assertEqual('reparacion_bache' in fuentes, dana_piso)
+
     def test_la_tierra_adherida_no_descarta_escombros_separados(self):
         import prueba_completo as prueba
 
