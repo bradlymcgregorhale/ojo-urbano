@@ -143,3 +143,11 @@ El 29 de noviembre revisé el entorno de producción del commit `8d5c9fe1cb7eb6f
 El puente PHP se distribuye sin paquetes de Composer. La configuración de la aplicación está en PHP-FPM 8.4 y el paquete instalado corresponde a 8.4.28. Esa era la última versión de seguridad publicada en la serie 8.4 al hacer la consulta. [Publicación de PHP](https://www.php.net/releases/8_4_28.php).
 
 Revisé el JSON que recibe el vecino en 812 análisis guardados. Incluí 802 del banco con el perfil anterior, ocho pruebas locales de los cuatro modos publicados y dos cargas hechas desde la web. Busqué correos, teléfonos precedidos por una etiqueta, credenciales en direcciones web, claves de OpenRouter, marcas de claves privadas, rutas locales privadas e imágenes incrustadas en base64. Ninguna respuesta coincidió con esos patrones. La búsqueda dejó fuera nombres, patentes y teléfonos sin etiqueta.
+
+## Comentario interno de las fotos JPEG
+
+Preparé dos copias de una foto sintética con los mismos píxeles. Una llevaba un comentario interno y una firma de autor de prueba. En el código que estaba publicado, al subir esa copia el comentario quedaba en el JPEG preparado para el proveedor. Lo comprobé en los cuatro modos con el transporte simulado. La firma del autor se omitía.
+
+Con la corrección, las dos copias produjeron imágenes idénticas en las 30 vistas de esa prueba, entre fotos enteras y recortes. El especialista en contenedores también pasó la comparación. Los originales conservaron su orientación y sus metadatos. En las 834 fotos del banco no encontré comentarios JPEG. https://github.com/bradlymcgregorhale/ojo-urbano/issues/402
+
+Ese día también seguí una carga de la página pública en los registros del servidor. Cloudflare devolvió la página sin servirla desde caché y Nginx registró la misma consulta por HTTP/2. Esto respalda que Cloudflare usó TLS hasta el origen en esa consulta, dado que negocia HTTP/2 con el origen mediante ALPN. El registro no informa qué regla se aplicó ni si Cloudflare validó el certificado. [HTTP/2 al origen en Cloudflare](https://developers.cloudflare.com/speed/optimization/protocol/http2-to-origin/).
