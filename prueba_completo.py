@@ -637,10 +637,11 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
             humedos = {'contenedor_humedos_lateral', 'contenedor_humedos_bilateral'}
             contenedores = lecturas[1] if len(lecturas) == 3 else None
             predichas = local.get('predichas')
-            if (not contexto and sol != luna and all(r is not None for r in lecturas)
-                    and contenedores and predichas and tipo_actual != set(inventario)
-                    and tipo_actual == set(contenedores['confirmadas']).intersection(TIPOS)
-                    and tipo_actual == {p['key'] for p in predichas}.intersection(TIPOS)):
+            cotejar = not contexto and sol != luna and predichas and contenedores and all(
+                r is not None for r in lecturas)
+            tipos_locales = {p['key'] for p in predichas or []}.intersection(TIPOS)
+            tipos_del_lector = set((contenedores or {}).get('confirmadas', {})).intersection(TIPOS)
+            if cotejar and tipo_actual != set(inventario) and tipo_actual == tipos_del_lector == tipos_locales:
                 inventario = [k for k in confirmadas if k in TIPOS]
                 lectores = [sol, luna, 'modelo_local']
             elif (modos.con_reservas() and not contexto and sol != luna and contenedores
@@ -652,6 +653,14 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
                 lectores = [sol, luna]
             fuentes = {k: v for k, v in fuentes.items() if k not in TIPOS}
             fuentes.update({k: lectores.copy() for k in inventario})
+            humedo = tipo_actual & humedos
+            if (cotejar and len(humedo) == 1 and set(inventario) & humedos == humedos - humedo
+                    and (tipos_del_lector & humedos) == humedo == (tipos_locales & humedos)):
+                # El acuerdo sobre húmedos no cambia las fuentes de los reciclables.
+                anterior, = humedos - humedo
+                nuevo, = humedo
+                del fuentes[anterior]
+                fuentes[nuevo] = [sol, luna, 'modelo_local']
             if (modos.con_reservas() and not contexto and 'contenedor_secos' in tipo_actual
                     and 'contenedor_secos' not in inventario and corroborar_reciclables is not None
                     and corroborar_reciclables(img)):
