@@ -135,3 +135,11 @@ Probé en la Mac los cuatro modos del commit publicado 8d5c9fe1cb7eb6f100e0f28fd
 | Completo (prueba) | Completo | Completo |
 
 En Equilibrado, Gemini agotó el límite de salida al votar sobre el encuadre en los dos casos. Conservo las respuestas parciales en el informe. La prueba cubre esta consigna de matemática en las dos entradas. El alcance de otras instrucciones y las posibles excepciones TLS por dominio siguen pendientes.
+
+## Paquetes instalados y respuestas al vecino
+
+El 29 de noviembre revisé el entorno de producción del commit `8d5c9fe1cb7eb6f100e0f28fdb2e26725eb6b9cc`. Consulté los 62 paquetes de Python por su versión instalada. OSV y PyPI devolvieron cero avisos. Para los dos paquetes de PyTorch consulté OSV con la versión de CPU y con la versión de origen. En PyPI comprobé la versión de origen. Los seis paquetes fijados en `constraints-security.txt` coincidieron y `pip check` terminó sin conflictos. Las huellas del archivo de requisitos, del de restricciones, de `servidor.py` y de `prueba_completo.py` coincidieron con las del repositorio. [Consulta de OSV](https://google.github.io/osv.dev/post-v1-querybatch/) y [consulta por versión en PyPI](https://docs.pypi.org/api/json/#get-a-release).
+
+El puente PHP se distribuye sin paquetes de Composer. La configuración de la aplicación está en PHP-FPM 8.4 y el paquete instalado corresponde a 8.4.28. Esa era la última versión de seguridad publicada en la serie 8.4 al hacer la consulta. [Publicación de PHP](https://www.php.net/releases/8_4_28.php).
+
+Revisé el JSON que recibe el vecino en 812 análisis guardados. Incluí 802 del banco con el perfil anterior, ocho pruebas locales de los cuatro modos publicados y dos cargas hechas desde la web. Busqué correos, teléfonos precedidos por una etiqueta, credenciales en direcciones web, claves de OpenRouter, marcas de claves privadas, rutas locales privadas e imágenes incrustadas en base64. Ninguna respuesta coincidió con esos patrones. La búsqueda dejó fuera nombres, patentes y teléfonos sin etiqueta.
