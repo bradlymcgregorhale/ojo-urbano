@@ -962,6 +962,36 @@ class ApiModos(unittest.TestCase):
         self.assertIn('barrera independiente', _decision([{'confirmadas': {
             'manteros': 'Puesto con mercadería exhibida.'}, 'dudosas': {}}], {}, claves))
 
+    def test_volquete_revisado_conserva_servicios_y_distingue_el_contenedor(self):
+        municipal = 'contenedor_desbordado'
+        volquete = 'volquete_mal_dispuesto'
+        for indicio, estado, confirmado, consulta in (
+                ('La carga asoma del volquete.', 'confirmadas', True, True),
+                ('La carga asoma del volquete.', 'dudosas', False, True),
+                ('Bolsas en la boca del contenedor municipal.', 'confirmadas', False, False)):
+            with self.subTest(indicio=indicio, estado=estado):
+                llamadas = []
+
+                def responder(modelo, mensajes, **opciones):
+                    etapa = opciones['etapa']
+                    llamadas.append(etapa)
+                    datos = {'confirmadas': [], 'dudosas': []}
+                    if etapa == 'prueba_inicio':
+                        datos['confirmadas'].append({'key': municipal, 'evidencia': indicio})
+                    if etapa == 'prueba_decision':
+                        datos['confirmadas'].append({'key': 'barrido', 'evidencia': 'Papeles dispersos.'})
+                    if etapa == 'prueba_volquete':
+                        datos[estado].append({'key': volquete, 'evidencia': 'Carga sobre el borde.'})
+                    return json.dumps(datos)
+
+                with patch.object(self.S, '_cache', __import__('collections').OrderedDict()), patch.object(
+                        V, '_llamar', side_effect=responder):
+                    respuesta = self.post('prueba')
+                self.assertEqual(respuesta.status_code, 200)
+                problemas = {fila['key'] for fila in respuesta.json()['problemas']}
+                self.assertEqual(problemas, {'barrido', volquete} if confirmado else {'barrido'})
+                self.assertEqual(llamadas.count('prueba_volquete'), int(consulta))
+
     def test_vidrios_sueltos_necesitan_respaldo_y_conservan_los_otros_servicios(self):
         for indicio, vidrio, retiro in (
                 ('Fragmentos de vidrio sobre la vereda.', 'fragmentos_en_via_publica', True),
