@@ -594,6 +594,7 @@ def _procesar_prueba(img, local, perfil, verificar, contexto):
         confirmadas, dudas, lector = prueba_completo.clasificar(
             img, local, CATEGORIAS, perfil.verificadores, contexto=contexto,
             corroborar_reciclables=_corroborar_reciclables)
+    revisar_humedos = lector.pop('_revisar_cuerpo_humedos', False) if lector else False
     elementos, problemas = [], []
     for key, fuentes in confirmadas.items():
         entrada = {'key': key, 'nombre': nombre_de(key), 'fuentes': fuentes, 'gravedad': None}
@@ -630,6 +631,19 @@ def _procesar_prueba(img, local, perfil, verificar, contexto):
         if patente:
             for problema in vehiculos:
                 problema['patente'] = patente
+    if revisar_humedos:
+        elementos = salida['elementos_detectados']
+        actuales = {e['key'] for e in elementos}
+        locales = {p['key'] for p in local.get('predichas') or []}
+        apoyo = perfil.verificadores[2]
+        nuevos = prueba_completo.corroborar_cuerpo_humedos(apoyo, img, actuales, locales)
+        if nuevos != actuales:
+            lateral = 'contenedor_humedos_lateral'
+            salida['elementos_detectados'] = [e for e in elementos if e['key'] in nuevos]
+            salida['elementos_detectados'].append({'key': lateral, 'nombre': nombre_de(lateral),
+                                                    'fuentes': ['modelo_local', apoyo], 'gravedad': None})
+            salida['posibles'] = [e for e in salida['posibles'] if e['key'] != lateral]
+            salida['en_duda'] = [k for k in salida['en_duda'] if k != lateral]
     salida.update(verificador.costo_total(con_estado=True, con_traza=True))
     salida.update(verificador.tokens_total(desglose=True))
     return modos.completar(salida)
