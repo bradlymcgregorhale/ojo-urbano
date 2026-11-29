@@ -39,6 +39,33 @@ def perfiles():
 
 
 class Configuracion(unittest.TestCase):
+    def test_herraje_del_mismo_cuerpo_y_contenedores_distintos(self):
+        import prueba_completo as prueba
+
+        l, b, verde = prueba.TIPOS
+        oscuro = dict(fraccion='humedos', pared='negra_o_grafito', herraje='tubo_exterior_dobla_base',
+                      posicion='izquierda', detalle='El tubo dobla en la base.')
+        gris = dict(oscuro, pared='gris', herraje='herraje_bilateral')
+        seco = dict(oscuro, pared='verde', fraccion='secos', herraje='otro_o_indeterminado')
+        for cuerpos, actuales, locales, esperados in (
+                ([oscuro], set(), {l}, {l}),
+                ([oscuro], {b}, {l, b}, {b}),
+                ([oscuro], {b, verde}, {l}, {b, verde}),
+                ([oscuro, seco], {b, verde}, {l}, {l, verde}),
+                ([oscuro, gris], {b}, {l}, {l, b}),
+                ([oscuro, dict(gris, herraje='otro_o_indeterminado')], {b}, {l}, {b}),
+                ([oscuro, dict(seco, fraccion='indeterminada')], set(), {l}, set()),
+                ([dict(oscuro, detalle='')], set(), {l}, set())):
+            with self.subTest(cuerpos=cuerpos, actuales=actuales, locales=locales):
+                self.assertEqual(prueba._inventario_corroborado(cuerpos, actuales, locales), esperados)
+
+    def test_sin_reserva_opcional_conserva_el_estado(self):
+        with M.usar(perfil_con_reservas()):
+            self.assertFalse(M.caben_apoyos('prueba_cuerpo_humedos', opcional=True))
+            self.assertNotIn('presupuesto_api_insuficiente', M.completar({})['analisis_limitaciones'])
+            self.assertFalse(M.caben_apoyos('prueba_cuerpo_humedos'))
+            self.assertIn('presupuesto_api_insuficiente', M.completar({})['analisis_limitaciones'])
+
     def test_cascotes_sueltos_sin_basura_aparte(self):
         import prueba_completo as prueba
 

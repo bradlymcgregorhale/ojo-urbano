@@ -84,7 +84,7 @@ class Perfil:
 
 def _leer_reservas_prueba(texto):
     valores = json.loads(texto, parse_float=Decimal)
-    if not isinstance(valores, dict) or valores.keys() - {'prueba_venta', 'prueba_bolsas_poda', 'prueba_vidrios', 'prueba_volquete'} != _ETAPAS_PRUEBA:
+    if not isinstance(valores, dict) or valores.keys() - {'prueba_venta', 'prueba_bolsas_poda', 'prueba_vidrios', 'prueba_volquete', 'prueba_cuerpo_humedos'} != _ETAPAS_PRUEBA:
         raise ValueError('Faltan reservas para el modo de prueba')
     chapas = valores['leer_chapa']
     if isinstance(chapas, dict):
@@ -106,7 +106,7 @@ def _leer_proveedor_prueba(texto):
     valores = json.loads(texto)
     etapas = {etapa for etapa in _ETAPAS_PRUEBA if etapa.startswith('prueba_')}
     if (not isinstance(valores, dict) or 'predeterminado' not in valores
-            or valores.keys() - (etapas | {'predeterminado', 'prueba_venta', 'prueba_bolsas_poda', 'prueba_vidrios', 'prueba_volquete'})
+            or valores.keys() - (etapas | {'predeterminado', 'prueba_venta', 'prueba_bolsas_poda', 'prueba_vidrios', 'prueba_volquete', 'prueba_cuerpo_humedos'})
             or any(not isinstance(v, str) or not _PROVEEDOR_OPENROUTER.fullmatch(v)
                    for v in valores.values())):
         raise ValueError('Proveedores de prueba inválidos')
@@ -245,7 +245,9 @@ def con_reservas():
     return p is not None and p.reservas_prueba is not None
 
 
-def _caben(r, etapas):
+def _caben(r, etapas, *, opcional=False):
+    if opcional and (r.fallos or r.limites_costo):
+        return False
     if r.limites_costo - {'presupuesto_api_insuficiente'}:
         return False
     reservas = r.perfil.reservas_prueba
@@ -253,7 +255,8 @@ def _caben(r, etapas):
     if all(e in reservas for e in etapas) and (
             r.costo + r.reservado + decision + sum(reservas[e] for e in etapas) <= r.perfil.saldo_prueba):
         return True
-    r.limites_costo.add('presupuesto_api_insuficiente')
+    if not opcional:
+        r.limites_costo.add('presupuesto_api_insuficiente')
     return False
 
 
@@ -263,14 +266,14 @@ def _clave_reserva(reservas, etapa, modelo):
     return etapa
 
 
-def caben_apoyos(*etapas, lectores_chapa=()):
+def caben_apoyos(*etapas, lectores_chapa=(), opcional=False):
     if not con_reservas():
         return True
     r = _actual.get()
     with r.lock:
         reservas = r.perfil.reservas_prueba
         chapas = tuple(_clave_reserva(reservas, 'leer_chapa', modelo) for modelo in lectores_chapa)
-        return _caben(r, etapas + chapas)
+        return _caben(r, etapas + chapas, opcional=opcional)
 
 
 def reservar_consulta(etapa, *, modelo=None):
