@@ -879,6 +879,39 @@ class ApiModos(unittest.TestCase):
         self.assertIn('barrera independiente', _decision([{'confirmadas': {
             'manteros': 'Puesto con mercadería exhibida.'}, 'dudosas': {}}], {}, claves))
 
+    def test_vidrios_sueltos_necesitan_respaldo_y_conservan_los_otros_servicios(self):
+        for indicio, vidrio, retiro in (
+                ('Fragmentos de vidrio sobre la vereda.', 'fragmentos_en_via_publica', True),
+                ('Vidrios rotos sobre la vereda.', 'entero_o_montado', False),
+                ('Vidrios rotos sobre la vereda.', 'indeterminado', False),
+                ('Vidrios rotos sobre la vereda.', None, False),
+                ('Baldosas agrietadas.', None, False)):
+            with self.subTest(indicio=indicio, vidrio=vidrio):
+                llamadas = []
+
+                def responder(modelo, mensajes, **opciones):
+                    etapa = opciones['etapa']
+                    llamadas.append(etapa)
+                    if etapa == 'prueba_vidrios':
+                        return json.dumps({'observacion': 'Se ve el material junto al cordón.',
+                                           'vidrio': vidrio, 'residuos': 'no_se_ven',
+                                           'obra': 'pila_de_obra_aparte'})
+                    return json.dumps({'confirmadas': [{'key': 'barrido', 'evidencia': indicio},
+                                                       {'key': 'retiro_escombros', 'evidencia': 'Pila de ladrillos.'}],
+                                       'dudosas': []})
+
+                with patch.object(self.S, '_cache', __import__('collections').OrderedDict()), patch.object(
+                        V, '_llamar', side_effect=responder):
+                    respuesta = self.post('prueba')
+                self.assertEqual(respuesta.status_code, 200)
+                problemas = {fila['key']: fila for fila in respuesta.json()['problemas']}
+                self.assertEqual(set(problemas), {'barrido', 'retiro_escombros'} |
+                                 ({'retiro_muebles'} if retiro else set()))
+                self.assertEqual(llamadas.count('prueba_vidrios'), int(indicio != 'Baldosas agrietadas.'))
+                if retiro:
+                    self.assertEqual(problemas['retiro_muebles']['objetos'], ['Vidrios rotos'])
+                    self.assertIsNone(problemas['retiro_muebles']['objeto_cant'])
+
     def test_prueba_publica_objetos_visibles_en_la_misma_lectura(self):
         casos = (
             ('retiro_muebles', 'Junto al cordón hay un lavarropas y una silla.',
