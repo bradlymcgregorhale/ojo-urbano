@@ -731,16 +731,15 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
             fuentes['manteros'] = [sol]
             confirmadas['manteros'] = evidencia_venta
     desborde = 'contenedor_desbordado'
-    desborde_del_volquete = (desborde in fuentes and not any(tipo in fuentes for tipo in TIPOS)
-                             and _NOMBRE_VOLQUETE.search(confirmadas.get(desborde, '')) is not None)
+    desborde_sin_tipo = desborde in fuentes and not any(tipo in fuentes for tipo in TIPOS)
+    volquete_en_lectura = any(_NOMBRE_VOLQUETE.search(lectura[estado].get(desborde, ''))
+                              for lectura in previas for estado in ESTADOS_LECTURA)
     if (not contexto and _VOLQUETE in claves and _VOLQUETE not in fuentes
-            and (desborde not in fuentes or desborde_del_volquete)
-            and any(_NOMBRE_VOLQUETE.search(lectura[estado].get(desborde, ''))
-                    for lectura in previas for estado in ESTADOS_LECTURA)
+            and (desborde_sin_tipo or (desborde not in fuentes and volquete_en_lectura))
             and (not modos.con_reservas() or 'prueba_volquete' in reservas)
             and modos.caben_apoyos('prueba_volquete')):
         regla = _REGLA_VOLQUETE
-        if desborde_del_volquete:
+        if desborde_sin_tipo:
             regla += (' Confirmá sólo si el único recipiente desbordado es el volquete. '
                       'Si también hay un contenedor municipal desbordado o no se distingue '
                       'cuál rebalsa, dejá la atribución en duda.')
@@ -748,7 +747,7 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         if revision and _VOLQUETE in revision['confirmadas']:
             confirmadas[_VOLQUETE] = revision['confirmadas'][_VOLQUETE]
             fuentes[_VOLQUETE] = [luna]
-            if desborde_del_volquete:
+            if desborde_sin_tipo:
                 fuentes.pop(desborde)
                 confirmadas.pop(desborde)
     evidencia_vidrios = next((confirmadas[k] for k in ('barrido', 'recoleccion', 'retiro_escombros')
