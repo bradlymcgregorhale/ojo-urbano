@@ -484,6 +484,123 @@ class Configuracion(unittest.TestCase):
                     self.assertEqual(fuentes['manteros'], [modelo])
                 self.assertEqual(llamadas.count('prueba_venta'), int(activada and not confirmado and saldo == '.01'))
 
+    def test_carga_de_obra_responde_la_pregunta_por_las_bolsas(self):
+        import prueba_completo as prueba
+
+        modelo = 't/decision'
+        claves = ('recoleccion', 'retiro_escombros', 'retiro_muebles')
+        obra = {'hay_bolsas_cerradas': True, 'cantidad': 2, 'juicio': 'obra_probable',
+                'silueta': 'columna_o_bloque_de_caras_rectas', 'llenado': 'parcial_con_cuello_sobrante',
+                'postura': 'erguidas_como_columna', 'uniformidad': 'bultos_parecidos_entre_si',
+                'relieve': 'aristas_o_puntas_duras', 'contenido_visible': 'ninguno',
+                'tipo_bolsa': 'consorcio_negra', 'polvo_de_obra': False,
+                'evidencia': 'Dos bolsas paradas en bloque, con cuello sobrante.'}
+        for cambio, saldo, activada, contexto, confirma in (
+            ({}, '.01', True, '', True),
+            ({'juicio': 'no_distingue'}, '.01', True, '', False),
+            ({'silueta': 'globosa_blanda'}, '.01', True, '', False),
+            ({'llenado': 'llenas_hasta_el_cierre'}, '.01', True, '', False),
+            ({'uniformidad': 'bultos_distintos'}, '.01', True, '', True),
+            ({'tipo_bolsa': 'transparente_o_color'}, '.01', True, '', False),
+            ({'tipo_bolsa': 'transparente_o_color', 'contenido_visible': 'obra'}, '.01', True, '', True),
+            ({'contenido_visible': 'domestico'}, '.01', True, '', False),
+            ({'tipo_bolsa': 'bolson_con_asas'}, '.01', True, '', False),
+            ({'hay_bolsas_cerradas': False}, '.01', True, '', False),
+            ({}, '.006', True, '', False),
+            ({}, '.01', False, '', False),
+            ({}, '.01', True, 'Hay bolsas.', False),
+        ):
+            with self.subTest(cambio=cambio, saldo=saldo, activada=activada, contexto=contexto):
+                reservas = dict(_RESERVAS, prueba_decision='.004', prueba_inicio='.001', prueba_retiros='.001')
+                if activada:
+                    reservas['prueba_carga'] = '.004'
+                perfil = M.cargar(V, {}, {'VERIFICADORES_PRUEBA': modelo + ',t/inicio,t/apoyo',
+                                          'PRUEBA_RESERVAS_USD': json.dumps(reservas)})['prueba']
+                self.assertIsNone(perfil.motivo)
+                llamadas = []
+
+                def responder(lector, mensajes, *, etapa, **opciones):
+                    reserva = M.reservar_consulta(etapa)
+                    M.liquidar_consulta(reserva, {'cost': .001})
+                    llamadas.append(etapa)
+                    if etapa == 'prueba_carga':
+                        self.assertEqual(lector, modelo)
+                        self.assertEqual(len(mensajes[1]['content']), 1)
+                        return json.dumps(dict(obra, **cambio))
+                    if etapa == 'prueba_retiros':
+                        return json.dumps({'confirmadas': [], 'solo_bolsas_opacas': True, 'dudosas': [
+                            {'key': 'recoleccion', 'evidencia': 'Bolsas cerradas con el contenido oculto.'}]})
+                    if etapa == 'prueba_decision':
+                        return json.dumps({'dudosas': [], 'solo_bolsas_opacas': True, 'pedidos': [], 'confirmadas': [
+                            {'key': 'recoleccion', 'evidencia': 'Bolsas negras fuera del contenedor.'},
+                            {'key': 'retiro_muebles', 'evidencia': 'Tapa de telgopor descartada.'}]})
+                    return json.dumps({'confirmadas': [], 'dudosas': []})
+
+                with M.usar(replace(perfil, saldo_prueba=Decimal(saldo))), patch.object(V, '_llamar', side_effect=responder):
+                    fuentes, dudas, lectura = prueba.clasificar(Image.new('RGB', (20, 20)),
+                        {'probabilidades': [{'key': 'retiro_escombros', 'score': .92}]},
+                        claves, perfil.verificadores, contexto=contexto)
+                self.assertEqual(llamadas.count('prueba_carga'), int(activada and saldo == '.01' and not contexto))
+                self.assertIn('retiro_muebles', fuentes)
+                self.assertNotIn('recoleccion', fuentes)
+                if confirma:
+                    self.assertEqual(fuentes['retiro_escombros'], [modelo])
+                    self.assertEqual(dudas, {})
+                    self.assertIn({'key': 'retiro_escombros', 'evidencia': obra['evidencia']},
+                                  lectura['categorias'])
+                else:
+                    self.assertNotIn('retiro_escombros', fuentes)
+                    self.assertIn('¿Qué hay en las bolsas?', dudas['recoleccion'])
+
+    def test_carga_de_obra_revisa_bolsas_que_la_decision_deja_en_duda(self):
+        import prueba_completo as prueba
+
+        duda = 'Tres bolsas negras junto al contenedor, sin contenido doméstico identificable.'
+        for motivo, consulta in ((duda, True), ('Cartón mojado junto al cordón.', False)):
+            with self.subTest(motivo=motivo):
+                etapas = []
+
+                def leer(modelo, texto, vistas, etapa, *args, **opciones):
+                    dudosas = {'recoleccion': motivo} if etapa == 'decision' else {}
+                    return {'confirmadas': {}, 'dudosas': dudosas}
+
+                def carga(modelo, vistas):
+                    etapas.append(modelo)
+                    return 'Dos bolsas paradas en bloque, con cuello sobrante.'
+
+                with patch.object(prueba, '_leer', side_effect=leer), patch.object(prueba, '_carga_de_obra', side_effect=carga):
+                    fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), {},
+                        ('recoleccion', 'retiro_escombros'), ('t/sol', 't/luna', 't/apoyo'))
+                self.assertEqual(etapas, ['t/sol'] if consulta else [])
+                self.assertEqual(fuentes, {'retiro_escombros': ['t/sol']} if consulta else {})
+                self.assertEqual(dudas, {} if consulta else {'recoleccion': motivo})
+
+    def test_carga_de_obra_revisa_la_pila_que_dos_lectores_ubican_sin_ver_el_material(self):
+        import prueba_completo as prueba
+
+        pila = {'ubicacion': 'publica', 'presentacion': 'sacos_portables_o_suelto',
+                'material': 'tapado_o_ambiguo', 'residuos_comunes_aparte': 'no', 'evidencia': 'Sacos cerrados.'}
+        local = {'probabilidades': [{'key': 'retiro_escombros', 'score': .99}], 'escombros_mixtos': .97}
+        for comunes, presentacion, esperado in (
+            ('Bolsas negras agrupadas sobre la vereda.', pila['presentacion'], ['retiro_escombros']),
+            ('Cajas sobre el contenedor y bolsas negras.', pila['presentacion'], ['recoleccion', 'retiro_escombros']),
+            ('Bolsas negras agrupadas sobre la vereda.', 'solo_bolson_izado', ['recoleccion']),
+        ):
+            with self.subTest(comunes=comunes, presentacion=presentacion):
+                def leer(modelo, texto, vistas, etapa, permitidas=None, *args, **opciones):
+                    if etapa == 'alcance':
+                        return dict(pila, presentacion=presentacion)
+                    confirmadas = {'recoleccion': comunes} if etapa == 'decision' else {}
+                    return {'confirmadas': confirmadas, 'dudosas': {}}
+
+                with patch.object(prueba, '_leer', side_effect=leer), \
+                        patch.object(prueba, '_carga_de_obra', return_value='Sacos parados en bloque.') as carga:
+                    fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), local,
+                        ('recoleccion', 'retiro_escombros'), ('t/sol', 't/luna', 't/apoyo'))
+                self.assertEqual(sorted(fuentes), esperado)
+                self.assertEqual(carga.call_count, int('retiro_escombros' in esperado))
+                self.assertEqual(dudas, {})
+
     def test_reservas_incompletas_o_inviables_deshabilitan_solo_prueba(self):
         base = {'VERIFICADORES_PRUEBA': 't/decision,t/dirigidos,t/alcance'}
         sin_reservas = M.cargar(V, {}, base)
@@ -1306,6 +1423,10 @@ class ApiModos(unittest.TestCase):
             def responder(modelo, mensajes, **opciones):
                 etapa = opciones['etapa']
                 etapas.append(etapa)
+                if etapa == 'prueba_carga':
+                    return json.dumps({'hay_bolsas_cerradas': True, 'cantidad': 5, 'polvo_de_obra': False,
+                                       'evidencia': 'Bolsas acostadas y abultadas.',
+                                       **{k: v[-1] for k, v in self.S.prueba_completo.ESTADOS_CARGA.items()}})
                 if etapa != 'prueba_alcance':
                     return '{"confirmadas":[],"dudosas":[]}'
                 self.assertIn('bolsas_visibles', opciones['esquema']['properties'])
@@ -1321,7 +1442,9 @@ class ApiModos(unittest.TestCase):
                   patch.object(V, '_llamar', side_effect=responder)):
                 r = self.cliente.post('/clasificar', files=foto, data={'modo': 'prueba'})
             self.assertEqual(r.status_code, 200, r.text)
-            self.assertCountEqual(etapas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision'] + ['prueba_alcance'] * 2)
+            # Si los dos ubican la pila y el servicio no se confirma, la carga se lee una vez.
+            self.assertCountEqual(etapas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision'] + ['prueba_alcance'] * 2
+                                  + ['prueba_carga'] * (publica and not residuos_aparte))
             salida = r.json()
             problemas = [p for p in salida['problemas'] if p['key'] == clave]
             self.assertEqual(len(problemas), int(residuos_aparte and publica))

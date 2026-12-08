@@ -65,6 +65,22 @@ ESTADOS_ALCANCE = {
 }
 
 
+ESTADOS_CARGA = {
+    'juicio': ('obra_probable', 'comun_probable', 'no_distingue'),
+    'silueta': ('columna_o_bloque_de_caras_rectas', 'globosa_blanda', 'irregular', 'no_se_ve'),
+    'llenado': ('parcial_con_cuello_sobrante', 'llenas_hasta_el_cierre', 'no_se_ve'),
+    'postura': ('erguidas_como_columna', 'desplomadas_o_acostadas', 'mixta', 'no_se_ve'),
+    'uniformidad': ('bultos_parecidos_entre_si', 'bultos_distintos', 'una_sola', 'no_se_ve'),
+    'relieve': ('aristas_o_puntas_duras', 'bultos_redondeados', 'liso', 'no_se_ve'),
+    'contenido_visible': ('obra', 'domestico', 'vegetal', 'ninguno'),
+    'tipo_bolsa': ('consorcio_negra', 'rafia_o_corralon', 'transparente_o_color', 'supermercado',
+                   'bolson_con_asas', 'otra'),
+}
+# El retiro exige el primer valor de estas tres lecturas a la vez.
+CARGA_DE_OBRA = ('juicio', 'silueta', 'llenado')
+BOLSAS_OPACAS = ('consorcio_negra', 'rafia_o_corralon')
+
+
 def _objeto(propiedades):
     return {'type': 'object', 'properties': propiedades,
             'required': list(propiedades), 'additionalProperties': False}
@@ -401,6 +417,33 @@ def _venta_en_la_calle(modelo, vistas):
         pass
     except (AttributeError, TypeError, ValueError, OSError):
         modos.fallo('prueba_venta')
+    return None
+
+
+def _carga_de_obra(modelo, vistas):
+    """Evidencia si la carga de las bolsas se comporta como material de obra, aunque no se vea."""
+    esquema = _objeto({'hay_bolsas_cerradas': {'type': 'boolean'}, 'cantidad': {'type': 'integer'},
+                       **{k: {'type': 'string', 'enum': list(v)} for k, v in ESTADOS_CARGA.items()},
+                       'polvo_de_obra': {'type': 'boolean'}, 'evidencia': _TEXTO})
+    mensajes = [{'role': 'system', 'content': cargar_prompt('prueba/carga')},
+                {'role': 'user', 'content': vistas}]
+    try:
+        valor = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=700, intentos=1,
+                                          etapa='prueba_carga', esquema=esquema, esfuerzo='low'))
+        evidencia = valor.get('evidencia') if isinstance(valor, dict) else None
+        if (not isinstance(evidencia, str) or not evidencia.strip()
+                or any(valor.get(k) not in opciones for k, opciones in ESTADOS_CARGA.items())):
+            raise ValueError('Lectura de carga incompleta')
+        if (valor.get('hay_bolsas_cerradas') is True
+                and all(valor[k] == ESTADOS_CARGA[k][0] for k in CARGA_DE_OBRA)
+                and valor['contenido_visible'] in ('obra', 'ninguno')
+                # Una bolsa traslúcida deja ver lo que lleva. Sin material a la vista no alcanza.
+                and (valor['tipo_bolsa'] in BOLSAS_OPACAS or valor['contenido_visible'] == 'obra')):
+            return V._texto_limpio(evidencia, V.EVID_MAX)
+    except modos.ConsultaSinSaldo:
+        pass
+    except (AttributeError, TypeError, ValueError, OSError):
+        modos.fallo('prueba_carga')
     return None
 
 
@@ -860,6 +903,22 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     _excluir_indicios_insuficientes(fuentes, confirmadas, dudas, pedidos, retiros,
                                     solo_opacas=True in votos_opacas and False not in votos_opacas)
     reservas = modos.perfil_actual().reservas_prueba if modos.con_reservas() else {}
+    escombros, pregunta = 'retiro_escombros', '¿Qué hay en las bolsas?'
+    sin_contenido = [k for k in (recoleccion, escombros)
+                     if dudas.get(k, '').endswith(pregunta) or _BOLSAS.search(V._norm_texto(dudas.get(k, '')))]
+    if (not contexto and escombros in claves and escombros not in fuentes
+            and (sin_contenido or pila_corroborada) and True not in votos_bolson
+            and (not modos.con_reservas() or 'prueba_carga' in reservas)
+            and modos.caben_apoyos('prueba_carga')):
+        carga = _carga_de_obra(sol, foto)
+        if carga:
+            fuentes[escombros] = [sol]
+            confirmadas[escombros] = carga
+            for k in sin_contenido:
+                del dudas[k]
+            comunes = confirmadas.get(recoleccion, '').casefold()
+            if recoleccion in fuentes and _BOLSAS.search(comunes) and not _RESIDUOS_COMUNES_APARTE.search(comunes):
+                del fuentes[recoleccion]
     if (not fuentes and not confirmadas and scores.get('manteros', 0) >= .50
             and 'prueba_venta' in reservas and pedidos.get('manteros') != 'contradice'
             and not mercaderia_en_interior(dudas.get('manteros'))
