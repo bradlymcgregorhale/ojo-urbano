@@ -316,7 +316,7 @@ def _persona_sin_escombros_visibles(salida, revision):
     return len(negativos) >= 2
 
 
-def aplicar(salida, revision, categorias):
+def aplicar(salida, revision, categorias, leer_carga=None):
     """Aplica el veto después de fusión y ruteo textual, sin crear votos visuales."""
     r = copy.deepcopy(salida)
     diagnostico = revision_publica.Decision(salida)
@@ -543,7 +543,21 @@ def aplicar(salida, revision, categorias):
     if (consenso_opaco and not any(es_escombros(c) for c in r['problemas'])
             and _sin_recoleccion_independiente(salida, revision)):
         reco = next((c for c in r['problemas'] if c.get('key') == 'recoleccion'), None)
-        if reco:
+        # leer_carga devuelve (modelo, evidencia) si las bolsas se comportan como carga de obra.
+        carga = leer_carga() if reco and leer_carga and salida.get('foto_valida') is not False else None
+        if carga:
+            r['problemas'].remove(reco)
+            r['problemas'].append({'key': KEY, 'nombre': categorias[KEY]['nombre'],
+                                   'gravedad': reco.get('gravedad') or 2, 'fuentes': [carga[0]],
+                                   'origen': 'foto', 'evidencia': carga[1]})
+            for campo in ('posibles', 'descartados_por_foto'):
+                r[campo] = [c for c in r[campo] if not es_escombros(c)]
+            r['en_duda'] = [k for k in r['en_duda'] if k != KEY]
+            diagnostico.anotar('escombros_por_carga', [KEY])
+            diagnostico.anotar('recoleccion_duplicada', ['recoleccion'])
+            motivo = revision_publica.REGLAS['escombros_por_carga']
+            r['descripcion'] = ' '.join([motivo, *(c['nombre'] + '.' for c in r['problemas'] if c['key'] != KEY)])
+        elif reco:
             motivo = 'No se distingue el contenido. ¿Qué hay en las bolsas?'
             revisar_recoleccion_opaca = True
             r['problemas'].remove(reco)

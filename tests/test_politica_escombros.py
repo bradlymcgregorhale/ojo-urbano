@@ -274,6 +274,27 @@ class PoliticaTest(unittest.TestCase):
         self.assertEqual(r, antes)
         self.assertEqual(revision, votos)
 
+    def test_la_carga_de_obra_responde_por_las_bolsas_opacas(self):
+        r, revision = self.bolsas_con_un_lector()
+        for v in revision['revisiones']:
+            v.update(material='oculto_o_ambiguo', evidencia_material='No se distingue el contenido.')
+        llamadas = []
+        for lectura, problemas, posibles in (
+                (('m1', 'Sacos a medio llenar.'), [P.KEY], []),
+                (None, [], ['recoleccion'])):
+            nuevo = P.aplicar(r, revision, self.cats, lambda: llamadas.append(1) or lectura)
+            self.assertEqual([c['key'] for c in nuevo['problemas']], problemas)
+            self.assertEqual([c['key'] for c in nuevo['posibles']], posibles)
+            reglas = nuevo['detalle']['verificacion']['decision_alcance']['reglas']
+            self.assertEqual('recoleccion_duplicada' in reglas, bool(lectura))
+            if lectura:
+                self.assertEqual(nuevo['problemas'][0]['fuentes'], ['m1'])
+                self.assertEqual(nuevo['en_duda'], [])
+        self.assertEqual(len(llamadas), 2)
+        r, revision = self.bolsas_con_un_lector()
+        P.aplicar(r, revision, self.cats, lambda: llamadas.append(1))
+        self.assertEqual(len(llamadas), 2)
+
     def test_un_lector_conserva_basura_independiente_y_otros_retiros(self):
         for basura in (False, True):
             r, revision = self.bolsas_con_un_lector()
