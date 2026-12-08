@@ -1006,7 +1006,15 @@ def procesar(datos, contexto, verificar):
             modos.omitir("alcance_escombros", ("retiro_escombros", "recoleccion"))
         else:
             revision = verificador.validar_alcance_escombros(img, contexto)
-            salida = politica_escombros.aplicar(salida, revision, CATEGORIAS)
+
+            def leer_carga():
+                lector = perfil.verificadores[0]
+                evidencia = prueba_completo._carga_de_obra(lector, prueba_completo._vistas(img))
+                return (lector, evidencia) if evidencia else None
+
+            salida = politica_escombros.aplicar(
+                salida, revision, CATEGORIAS,
+                leer_carga if perfil and perfil.modo == "alto" and not contexto else None)
     if politica_escombros.requiere_obra_servicios(salida):
         revision_obra = verificador.validar_contexto_obra_servicios(contexto)
         salida = politica_escombros.aplicar_obra_servicios(salida, revision_obra)

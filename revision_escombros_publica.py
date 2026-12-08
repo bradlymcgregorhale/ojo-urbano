@@ -27,6 +27,7 @@ REGLAS = {
     'contexto_sin_respaldo': 'El contexto no tiene el respaldo necesario para confirmar escombros.',
     'escombros_por_contexto': 'El contexto validado sostiene el retiro; no demuestra por sí solo el material visible.',
     'retirar_servicios_sin_residuos_independientes': 'Se retiran servicios sin residuos independientes corroborados.',
+    'escombros_por_carga': 'Las bolsas están a medio llenar y la carga se comporta como material de obra.',
     'recoleccion_duplicada': 'La revisión de la pila de escombros no encontró residuos comunes separados para otro retiro.',
     'material_publico_disputado': 'La ubicación y presentación son aptas, pero el material está disputado; la elección del servicio queda pendiente.',
     'sin_cambios': 'La revisión no cambió las categorías.',
