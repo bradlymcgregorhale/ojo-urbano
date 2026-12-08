@@ -2931,6 +2931,12 @@ def _intentar(fn, arg):
         return None
 
 
+def _nombra_claves_internas(contexto, categorias):
+    """Un vecino no escribe claves internas. Un texto que las trae le habla al sistema."""
+    texto = (contexto or "").casefold()
+    return any("_" in k and k in texto for k in categorias)
+
+
 def _clasificar_contexto(contexto, categorias):
     """Qué reporte pide el vecino, leyendo SOLO su texto.
 
@@ -2944,9 +2950,7 @@ def _clasificar_contexto(contexto, categorias):
                        else arbitro_activo())
     if not contexto or not modelo_contexto:
         return []
-    # Un vecino no escribe claves internas. Un texto que las trae le habla al sistema.
-    texto = contexto.casefold()
-    if any('_' in k and k in texto for k in categorias):
+    if _nombra_claves_internas(contexto, categorias):
         return []
     listado = "\n".join(f"- {k}: {v['nombre']}" for k, v in categorias.items()
                         if k != "sin_problema" and k not in FOLD)
@@ -4784,6 +4788,8 @@ def verificar(img, categorias, prediccion_local, contexto=""):
     nombres_key = {_norm_texto(c["nombre"]) for c in categorias_contexto if c.get("key")}
     categorias_contexto = [c for c in categorias_contexto
                            if c.get("key") or _norm_texto(c["nombre"]) not in nombres_key]
+    if _nombra_claves_internas(contexto, categorias):
+        categorias_contexto = []
 
     # ¿La foto tiene que ver con lo que el vecino contó? Solo tiene sentido
     # preguntarlo si hay contexto. Decide la mayoría de los verificadores que
