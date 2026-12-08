@@ -497,8 +497,8 @@ class Configuracion(unittest.TestCase):
                 'evidencia': 'Dos bolsas paradas en bloque, con cuello sobrante.'}
         for cambio, saldo, activada, contexto, confirma in (
             ({}, '.01', True, '', True),
-            ({'juicio': 'no_distingue'}, '.01', True, '', False),
-            ({'silueta': 'globosa_blanda'}, '.01', True, '', False),
+            ({'juicio': 'no_distingue', 'silueta': 'irregular'}, '.01', True, '', True),
+            ({'juicio': 'comun_probable'}, '.01', True, '', False),
             ({'llenado': 'llenas_hasta_el_cierre'}, '.01', True, '', False),
             ({'uniformidad': 'bultos_distintos'}, '.01', True, '', True),
             ({'tipo_bolsa': 'transparente_o_color'}, '.01', True, '', False),

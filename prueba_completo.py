@@ -76,8 +76,7 @@ ESTADOS_CARGA = {
     'tipo_bolsa': ('consorcio_negra', 'rafia_o_corralon', 'transparente_o_color', 'supermercado',
                    'bolson_con_asas', 'otra'),
 }
-# El retiro exige el primer valor de estas tres lecturas a la vez.
-CARGA_DE_OBRA = ('juicio', 'silueta', 'llenado')
+# El residuo común llena la bolsa hasta el cierre. La carga pesada la deja a medio llenar.
 BOLSAS_OPACAS = ('consorcio_negra', 'rafia_o_corralon')
 
 
@@ -435,7 +434,7 @@ def _carga_de_obra(modelo, vistas):
                 or any(valor.get(k) not in opciones for k, opciones in ESTADOS_CARGA.items())):
             raise ValueError('Lectura de carga incompleta')
         if (valor.get('hay_bolsas_cerradas') is True
-                and all(valor[k] == ESTADOS_CARGA[k][0] for k in CARGA_DE_OBRA)
+                and valor['llenado'] == ESTADOS_CARGA['llenado'][0] and valor['juicio'] != 'comun_probable'
                 and valor['contenido_visible'] in ('obra', 'ninguno')
                 # Una bolsa traslúcida deja ver lo que lleva. Sin material a la vista no alcanza.
                 and (valor['tipo_bolsa'] in BOLSAS_OPACAS or valor['contenido_visible'] == 'obra')):

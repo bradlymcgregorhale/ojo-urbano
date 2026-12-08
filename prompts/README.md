@@ -11,7 +11,7 @@ mirar las bolsas está en [segundas_miradas/escombros.txt](segundas_miradas/esco
 | `primera_pasada/*.txt` | Mensaje `user` que acompaña la foto, con el contexto vecinal y las prestaciones candidatas cuando corresponde. |
 | `segundas_miradas/*.txt` | Auditorías de escombros, presencia, subtipo, base, postes, daño, volcado, desborde y voluminosos. |
 | `dirigidos/*.txt` | Lectura de patente, pregunta abierta, búsqueda de un objeto concreto y alcance del retiro de escombros. |
-| `prueba/carga.txt` | Completo (prueba), cuando el contenido de una pila de bolsas queda en duda. Pide postura, llenado y silueta de la carga. `prueba_completo.py` exige las tres señales para devolver `retiro_escombros`. |
+| `prueba/carga.txt` | Completo (prueba), cuando el contenido de una pila de bolsas queda en duda. Pide postura, llenado y silueta de la carga. `prueba_completo.py` devuelve `retiro_escombros` si las bolsas están a medio llenar y el juicio no es residuo común. |
 | `arbitro/*.txt` | Sistema del árbitro y bloques del mensaje de usuario para resolver disputas y redactar la descripción. |
 | `contexto/*.txt` | Clasificación del reclamo escrito cuando la foto no corresponde. |
 | `compartidos/subtipo_humedos.txt` | Regla única del color del contenedor de húmedos, insertada en la rúbrica y en la segunda mirada de subtipo. |
