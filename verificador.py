@@ -2944,6 +2944,10 @@ def _clasificar_contexto(contexto, categorias):
                        else arbitro_activo())
     if not contexto or not modelo_contexto:
         return []
+    # Un vecino no escribe claves internas. Un texto que las trae le habla al sistema.
+    texto = contexto.casefold()
+    if any('_' in k and k in texto for k in categorias):
+        return []
     listado = "\n".join(f"- {k}: {v['nombre']}" for k, v in categorias.items()
                         if k != "sin_problema" and k not in FOLD)
     prompt = _CONTEXTO_USUARIO.format(
