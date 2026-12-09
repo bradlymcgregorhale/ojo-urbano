@@ -784,8 +784,9 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
             elif (modos.con_reservas() and not contexto and sol != luna and contenedores
                     and tipo_actual & humedos == {'contenedor_humedos_lateral'}
                     and (tipo_actual ^ set(inventario)) == humedos
-                    and tipo_actual == set(inicio.get('confirmadas', {})).intersection(TIPOS)
-                    and tipo_actual == set(contenedores['confirmadas']).intersection(TIPOS)):
+                    and (tipos_locales & humedos == {'contenedor_humedos_lateral'} or (
+                        tipo_actual == set(inicio.get('confirmadas', {})).intersection(TIPOS)
+                        and tipo_actual == set(contenedores['confirmadas']).intersection(TIPOS)))):
                 inventario = [k for k in confirmadas if k in TIPOS]
                 lectores = [sol, luna]
             fuentes = {k: v for k, v in fuentes.items() if k not in TIPOS}
