@@ -59,6 +59,29 @@ class Configuracion(unittest.TestCase):
                     prueba.TIPOS, perfil.verificadores, contexto=contexto)
                 self.assertEqual(lector.get('_fuentes_para_herraje', []), esperadas)
 
+    def test_modelo_local_desempata_carga_lateral_contra_la_lectura_de_tipos(self):
+        import prueba_completo as prueba
+
+        lateral, bilateral, _ = prueba.TIPOS
+        perfil = perfil_con_reservas()
+        for local, esperadas, fuentes in (
+                ([lateral], {lateral}, [perfil.verificadores[0], 'modelo_local']),
+                ([bilateral], {bilateral}, None),
+                ([lateral, bilateral], {bilateral}, None),
+                ([], {bilateral}, None)):
+            etapas = {'inicio': [], 'retiros': [], 'contenedores': [bilateral],
+                      'decision': [lateral], 'tipos': [bilateral]}
+
+            def leer(modelo, texto, fotos, etapa, *args, **opciones):
+                return {'confirmadas': dict.fromkeys(etapas[etapa], 'Recipiente visible.'), 'dudosas': {}}
+            with self.subTest(local=local), M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer):
+                confirmadas, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)),
+                    {'probabilidades': [{'key': lateral, 'score': .6}], 'predichas': [{'key': k} for k in local]},
+                    prueba.TIPOS, perfil.verificadores)
+                self.assertEqual(set(confirmadas) & {lateral, bilateral}, esperadas)
+                if fuentes:
+                    self.assertEqual(confirmadas[lateral], fuentes)
+
     def test_herraje_del_mismo_cuerpo_y_contenedores_distintos(self):
         import prueba_completo as prueba
 
