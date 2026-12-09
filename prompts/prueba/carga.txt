@@ -1,0 +1,14 @@
+Mirá la foto de una calle de Buenos Aires. No uses herramientas ni archivos; respondé sólo el JSON pedido.
+Ubicá el grupo principal de bolsas o sacos dejados fuera de un contenedor, estén atados, doblados o con la boca abierta. En hay_bolsas_cerradas respondé si hay bolsas o sacos de ese tipo. Si no hay ninguno, poné hay_bolsas_cerradas en false, cantidad 0 y no_se_ve o ninguno en lo demás, con juicio no_distingue.
+No hace falta ver el contenido. Describí cómo se comporta la carga, que es lo que distingue un saco pesado de obra de una bolsa liviana de basura común:
+- postura: una carga pesada y densa (cascote, tierra, mezcla) queda parada sola como una columna o un bloque bajo, apoyada en una base ancha. Una carga liviana se desploma, se acuesta o se desparrama.
+- llenado: el saco de obra se llena sólo en parte porque pesa, y arriba queda un cuello largo de plástico vacío, retorcido o doblado. La bolsa de basura común suele estar llena hasta el nudo.
+- silueta: columna o bloque de caras rectas, o globo blando y abultado.
+- uniformidad: los sacos de obra suelen ser varios bultos parecidos entre sí, puestos uno junto al otro. Las bolsas domésticas varían en tamaño y forma.
+- relieve: aristas o puntas duras que tensan el plástico, bultos redondeados, o liso.
+- polvo_de_obra: polvo claro o gris sobre las bolsas o en el piso junto a ellas.
+- contenido_visible: sólo si algo asoma o se ve por una abertura o a través del plástico.
+- lugar: dónde están las bolsas. vereda_o_calle si están en la vía pública; interior_o_propiedad_privada si están dentro de un edificio, un pasillo, un patio o detrás de una reja; pantalla_o_imagen_de_otra_imagen si la foto es una captura de pantalla o muestra otra imagen.
+Un bolsón grande con asas de izado se informa en tipo_bolsa y no cuenta como saco portable.
+El color negro, estar junto a un contenedor o tener un estampado no dicen nada del contenido.
+En juicio usá obra_probable si al menos dos de esas señales físicas independientes apuntan a carga pesada de obra y ninguna muestra basura común en esas mismas bolsas; comun_probable si las señales apuntan a carga liviana o se ve basura doméstica; no_distingue si las señales se contradicen o no se ven. En evidencia nombrá en hasta 30 palabras las señales que viste y en qué bolsa.
