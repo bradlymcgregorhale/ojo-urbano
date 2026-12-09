@@ -934,6 +934,17 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
                 confirmadas.pop(desborde)
     evidencia_vidrios = next((confirmadas[k] for k in ('barrido', 'recoleccion', 'retiro_escombros')
                               if k in fuentes and _VIDRIO_ROTO.search(V._norm_texto(confirmadas.get(k, '')))), '')
+    muebles = 'retiro_muebles'
+    if modos.con_reservas() and not contexto and muebles in claves and muebles not in fuentes \
+            and scores.get(muebles, 0) >= .95:
+        # Un lector que lo confirma o lo deja en duda, más el modelo local seguro, alcanzan.
+        indicios = ((retiros.get('confirmadas', {}), luna), (inicio.get('dudosas', {}), luna),
+                    (final.get('dudosas', {}), sol))
+        lector, evidencia = next(((m, l[muebles]) for l, m in indicios if muebles in l), (None, None))
+        if lector:
+            fuentes[muebles] = [lector, 'modelo_local']
+            confirmadas[muebles] = evidencia
+            dudas.pop(muebles, None)
     retiro_vidrios = (not contexto and 'retiro_muebles' in claves and 'retiro_muebles' not in fuentes
                       and sol != luna and bool(evidencia_vidrios)
                       and (not modos.con_reservas() or 'prueba_vidrios' in reservas)
