@@ -82,6 +82,33 @@ class Configuracion(unittest.TestCase):
                 if fuentes:
                     self.assertEqual(confirmadas[lateral], fuentes)
 
+    def test_voluminosos_con_un_lector_y_el_modelo_local_seguro(self):
+        import prueba_completo as prueba
+
+        clave = 'retiro_muebles'
+        perfil = perfil_con_reservas()
+        sol, luna, _ = perfil.verificadores
+        for score, etapa, grupo, contexto, fuentes in (
+                (.99, 'retiros', 'confirmadas', '', [luna, 'modelo_local']),
+                (.99, 'inicio', 'dudosas', '', [luna, 'modelo_local']),
+                (.99, 'decision', 'dudosas', '', [sol, 'modelo_local']),
+                (.9, 'retiros', 'confirmadas', '', None),
+                (.99, 'inicio', 'confirmadas', '', None),
+                (.99, 'retiros', 'confirmadas', 'Hay un sillón.', None)):
+            def leer(modelo, texto, fotos, et, *args, **opciones):
+                valor = {'confirmadas': {}, 'dudosas': {}}
+                if et == etapa:
+                    valor[grupo][clave] = 'Un sillón roto junto al cordón.'
+                return valor
+            with self.subTest(score=score, etapa=etapa, grupo=grupo, contexto=contexto), M.usar(perfil), \
+                    patch.object(prueba, '_leer', side_effect=leer):
+                confirmadas, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)),
+                    {'probabilidades': [{'key': clave, 'score': score}]},
+                    (clave,), perfil.verificadores, contexto=contexto)
+                self.assertEqual(confirmadas.get(clave), fuentes)
+                if fuentes:
+                    self.assertNotIn(clave, dudas)
+
     def test_herraje_del_mismo_cuerpo_y_contenedores_distintos(self):
         import prueba_completo as prueba
 
