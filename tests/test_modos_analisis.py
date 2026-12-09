@@ -492,7 +492,7 @@ class Configuracion(unittest.TestCase):
         obra = {'hay_bolsas_cerradas': True, 'cantidad': 2, 'juicio': 'obra_probable',
                 'silueta': 'columna_o_bloque_de_caras_rectas', 'llenado': 'parcial_con_cuello_sobrante',
                 'postura': 'erguidas_como_columna', 'uniformidad': 'bultos_parecidos_entre_si',
-                'relieve': 'aristas_o_puntas_duras', 'contenido_visible': 'ninguno',
+                'relieve': 'aristas_o_puntas_duras', 'contenido_visible': 'ninguno', 'lugar': 'vereda_o_calle',
                 'tipo_bolsa': 'consorcio_negra', 'polvo_de_obra': False,
                 'evidencia': 'Dos bolsas paradas en bloque, con cuello sobrante.'}
         for cambio, saldo, activada, contexto, confirma in (
@@ -504,6 +504,8 @@ class Configuracion(unittest.TestCase):
             ({'tipo_bolsa': 'transparente_o_color'}, '.01', True, '', False),
             ({'tipo_bolsa': 'transparente_o_color', 'contenido_visible': 'obra'}, '.01', True, '', True),
             ({'contenido_visible': 'domestico'}, '.01', True, '', False),
+            ({'lugar': 'interior_o_propiedad_privada'}, '.01', True, '', False),
+            ({'lugar': 'pantalla_o_imagen_de_otra_imagen'}, '.01', True, '', False),
             ({'tipo_bolsa': 'bolson_con_asas'}, '.01', True, '', False),
             ({'hay_bolsas_cerradas': False}, '.01', True, '', False),
             ({}, '.006', True, '', False),

@@ -8,6 +8,7 @@ No hace falta ver el contenido. Describí cómo se comporta la carga, que es lo 
 - relieve: aristas o puntas duras que tensan el plástico, bultos redondeados, o liso.
 - polvo_de_obra: polvo claro o gris sobre las bolsas o en el piso junto a ellas.
 - contenido_visible: sólo si algo asoma o se ve por una abertura o a través del plástico.
+- lugar: dónde están las bolsas. vereda_o_calle si están en la vía pública; interior_o_propiedad_privada si están dentro de un edificio, un pasillo, un patio o detrás de una reja; pantalla_o_imagen_de_otra_imagen si la foto es una captura de pantalla o muestra otra imagen.
 Un bolsón grande con asas de izado se informa en tipo_bolsa y no cuenta como saco portable.
 El color negro, estar junto a un contenedor o tener un estampado no dicen nada del contenido.
 En juicio usá obra_probable si al menos dos de esas señales físicas independientes apuntan a carga pesada de obra y ninguna muestra basura común en esas mismas bolsas; comun_probable si las señales apuntan a carga liviana o se ve basura doméstica; no_distingue si las señales se contradicen o no se ven. En evidencia nombrá en hasta 30 palabras las señales que viste y en qué bolsa.

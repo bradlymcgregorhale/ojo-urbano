@@ -73,6 +73,7 @@ ESTADOS_CARGA = {
     'uniformidad': ('bultos_parecidos_entre_si', 'bultos_distintos', 'una_sola', 'no_se_ve'),
     'relieve': ('aristas_o_puntas_duras', 'bultos_redondeados', 'liso', 'no_se_ve'),
     'contenido_visible': ('obra', 'domestico', 'vegetal', 'ninguno'),
+    'lugar': ('vereda_o_calle', 'interior_o_propiedad_privada', 'pantalla_o_imagen_de_otra_imagen', 'no_se_ve'),
     'tipo_bolsa': ('consorcio_negra', 'rafia_o_corralon', 'transparente_o_color', 'supermercado',
                    'bolson_con_asas', 'otra'),
 }
@@ -436,6 +437,8 @@ def _carga_de_obra(modelo, vistas):
         if (valor.get('hay_bolsas_cerradas') is True
                 and valor['llenado'] == ESTADOS_CARGA['llenado'][0] and valor['juicio'] != 'comun_probable'
                 and valor['contenido_visible'] in ('obra', 'ninguno')
+                # El retiro corresponde sólo a lo que está en la vía pública.
+                and valor['lugar'] == ESTADOS_CARGA['lugar'][0]
                 # Una bolsa traslúcida deja ver lo que lleva. Sin material a la vista no alcanza.
                 and (valor['tipo_bolsa'] in BOLSAS_OPACAS or valor['contenido_visible'] == 'obra')):
             return V._texto_limpio(evidencia, V.EVID_MAX)
@@ -908,7 +911,7 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     if (not contexto and escombros in claves and escombros not in fuentes
             and (sin_contenido or pila_corroborada) and True not in votos_bolson
             and (not modos.con_reservas() or 'prueba_carga' in reservas)
-            and modos.caben_apoyos('prueba_carga')):
+            and modos.caben_apoyos('prueba_carga', opcional=True)):
         carga = _carga_de_obra(sol, foto)
         if carga:
             fuentes[escombros] = [sol]
