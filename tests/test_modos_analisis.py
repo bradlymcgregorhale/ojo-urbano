@@ -1298,12 +1298,15 @@ class ApiModos(unittest.TestCase):
 
     def test_rotura_de_contenedor_vista_por_un_solo_lector_queda_en_duda(self):
         reparacion = 'reparacion_contenedor'
-        for contexto, previa, esperar_reclamo in (
-                ('Quintana bocayuva 950', False, False),
-                ('', False, False),
-                ('contenedor roto en la esquina', False, True),
-                ('', True, True)):
-            with self.subTest(contexto=contexto, previa=previa):
+        for contexto, previa, local, esperar_reclamo in (
+                ('Quintana bocayuva 950', False, .2, False),
+                ('', False, .2, False),
+                ('contenedor roto en la esquina', False, .001, True),
+                ('', True, .2, True),
+                # 8147: dos lectores describen una grieta que el modelo local descarta.
+                ('Quintana bocayuva 950', True, .0014, False),
+                ('', False, .6, True)):
+            with self.subTest(contexto=contexto, previa=previa, local=local):
                 def responder(modelo, mensajes, **opciones):
                     etapa = opciones['etapa']
                     datos = {'confirmadas': [], 'dudosas': []}
@@ -1316,7 +1319,8 @@ class ApiModos(unittest.TestCase):
                     return json.dumps(datos)
 
                 with patch.object(self.S, '_cache', __import__('collections').OrderedDict()), patch.object(
-                        V, '_llamar', side_effect=responder):
+                        V, '_llamar', side_effect=responder), patch.object(self.S, 'clasificar_local', return_value={
+                            'probabilidades': [{'key': reparacion, 'score': local}], 'predichas': []}):
                     r = self.cliente.post('/clasificar', files={'file': ('foto.jpg', self.foto, 'image/jpeg')},
                                           data={'modo': 'prueba', 'contexto': contexto})
                 self.assertEqual(r.status_code, 200, r.text)

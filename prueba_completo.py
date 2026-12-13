@@ -801,10 +801,14 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
             if pedidos.get(cordon) == 'compatible':
                 pedidos[cordon] = 'neutral'
     reparacion = 'reparacion_contenedor'
-    if (reparacion in confirmadas and scores.get(reparacion, 0) < .50
+    local_reparacion = scores.get(reparacion, 0)
+    if (reparacion in confirmadas and local_reparacion < .50
             and not _DANIO_EN_TEXTO.search(V._norm_texto(contexto or ''))
-            and not any(reparacion in lectura.get('confirmadas', {}) for lectura in previas)):
-        # Una sola lectura de la rotura, sin otro lector, el modelo local ni el texto vecinal, queda en duda.
+            and (local_reparacion < .05
+                 or not any(reparacion in lectura.get('confirmadas', {}) for lectura in previas))):
+        # Sin el texto vecinal, una rotura que el modelo local descarta (8147: 0,0014,
+        # grieta descripta bajo una alfombra por dos lectores) o que vio un solo
+        # lector queda en duda.
         dudas[reparacion] = confirmadas.pop(reparacion)
         if pedidos.get(reparacion) == 'compatible':
             pedidos[reparacion] = 'neutral'
