@@ -27,6 +27,11 @@ RECUENTO = ('Si detectás una pila candidata de retiro_escombros, aunque el mate
             'si se distinguen como unidades. Excluí bolsones de izado y residuos aparte. Usá 0 si '
             'sólo hay material suelto, null si no podés contar. Marcá bolsas_adicionales_posibles '
             'si el solapamiento o el encuadre podría ocultar otras. Sin pila candidata, devolvé ambos campos null.')
+CARTEL_PROGRAMADA = ('En cartel_recoleccion_programada transcribí el texto de un cartel o etiqueta municipal que diga '
+                     '"Recolección Programada", con dónde está, por ejemplo sobre una bolsa o una pila. Suele ser '
+                     'una etiqueta amarilla con el logo de la Ciudad. Tiene que leerse esa frase en la foto; no la '
+                     'deduzcas por el color ni por la forma. Si no ves ese cartel, devolvé null.')
+_CARTEL_LEIDO = re.compile(r'recolecci[oó]n\s+programada', re.I)
 RECUENTO_ALCANCE = (
     'En sacos_portables_o_suelto, contá sólo las bolsas portables de esa pila, incluidas las parcialmente visibles '
     'que se distingan como unidades. Excluí bolsones y residuos aparte. Usá bolsas_visibles=0 y '
@@ -110,6 +115,7 @@ _LECTURA_CON_RECUENTO = _objeto({
     **_CAMPOS_RECUENTO,
     'solo_residuos_del_bolson': {'type': ['boolean', 'null']},
     'solo_bolsas_opacas': {'type': ['boolean', 'null']},
+    'cartel_recoleccion_programada': {'type': ['string', 'null']},
 })
 _LECTURA_FINAL = _objeto({
     **_LECTURA_CON_RECUENTO['properties'],
@@ -188,7 +194,7 @@ def _leer(modelo, texto, vistas, etapa, permitidas=None, esfuerzo='low', *, cont
                       'contenido identificable ni basura doméstica reconocible aparte. Un papel aislado o '
                       'un voluminoso aparte no identifican el contenido de la pila. Indicá false si hay '
                       'material identificable o basura independiente, y null si no hay pila candidata.')
-            texto += '\n' + RECUENTO + '\n' + RESIDUOS_BOLSON
+            texto += '\n' + RECUENTO + '\n' + RESIDUOS_BOLSON + '\n' + CARTEL_PROGRAMADA
         if etapa == 'decision':
             texto += '\n' + OBJETOS
             if contexto:
@@ -220,6 +226,9 @@ def _leer(modelo, texto, vistas, etapa, permitidas=None, esfuerzo='low', *, cont
         bolson = valor.get('solo_residuos_del_bolson')
         if etapa in ('retiros', 'decision') and isinstance(bolson, bool):
             lectura['solo_residuos_del_bolson'] = bolson
+        cartel = valor.get('cartel_recoleccion_programada')
+        if etapa in ('retiros', 'decision') and isinstance(cartel, str) and _CARTEL_LEIDO.search(cartel):
+            lectura['cartel_recoleccion_programada'] = V._texto_limpio(cartel, V.EVID_MAX)
         if contexto:
             pedidos = valor.get('pedidos')
             if not isinstance(pedidos, list):
@@ -792,10 +801,14 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
             if pedidos.get(cordon) == 'compatible':
                 pedidos[cordon] = 'neutral'
     reparacion = 'reparacion_contenedor'
-    if (reparacion in confirmadas and scores.get(reparacion, 0) < .50
+    local_reparacion = scores.get(reparacion, 0)
+    if (reparacion in confirmadas and local_reparacion < .50
             and not _DANIO_EN_TEXTO.search(V._norm_texto(contexto or ''))
-            and not any(reparacion in lectura.get('confirmadas', {}) for lectura in previas)):
-        # Una sola lectura de la rotura, sin otro lector, el modelo local ni el texto vecinal, queda en duda.
+            and (local_reparacion < .05
+                 or not any(reparacion in lectura.get('confirmadas', {}) for lectura in previas))):
+        # Sin el texto vecinal, una rotura que el modelo local descarta (8147: 0,0014,
+        # grieta descripta bajo una alfombra por dos lectores) o que vio un solo
+        # lector queda en duda.
         dudas[reparacion] = confirmadas.pop(reparacion)
         if pedidos.get(reparacion) == 'compatible':
             pedidos[reparacion] = 'neutral'
@@ -991,6 +1004,10 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
               'categorias': [{'key': k, 'evidencia': e} for k, e in confirmadas.items()]}
     if fuentes_para_herraje:
         modelo['_fuentes_para_herraje'] = fuentes_para_herraje
+    # Un cartel de Recolección Programada indica que el retiro ya está agendado.
+    cartel = final.get('cartel_recoleccion_programada') or retiros.get('cartel_recoleccion_programada')
+    if cartel:
+        modelo['cartel_recoleccion_programada'] = cartel
     if retiro_vidrios:
         modelo['objeto_tipo'] = 'vidrios'
     if 'pedidos' in final:
