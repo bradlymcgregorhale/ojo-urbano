@@ -1327,6 +1327,41 @@ class ApiModos(unittest.TestCase):
                 if not esperar_reclamo:
                     self.assertIn(reparacion, {p['key'] if isinstance(p, dict) else p for p in salida['en_duda']})
 
+    def test_cartel_de_recoleccion_programada_no_sugiere_servicios(self):
+        for etapa_cartel, cartel, esperado in (
+                ('prueba_decision', 'Etiqueta amarilla "Recolección Programada" sobre las bolsas.', True),
+                ('prueba_retiros', 'Recoleccion programada, BA, sobre la pila.', True),
+                ('prueba_decision', None, False),
+                ('prueba_decision', 'Cartel "Saquemos la basura 19 a 21 h" en el contenedor.', False)):
+            with self.subTest(etapa=etapa_cartel, cartel=cartel):
+                vistos = []
+
+                def responder(modelo, mensajes, **opciones):
+                    etapa = opciones['etapa']
+                    datos = {'confirmadas': [], 'dudosas': []}
+                    if etapa in ('prueba_retiros', 'prueba_decision'):
+                        vistos.append('Recolección Programada' in mensajes[0]['content'])
+                    if etapa == 'prueba_decision':
+                        datos['confirmadas'].append({'key': 'retiro_escombros', 'evidencia': 'Sacos con cascotes en la calzada.'})
+                    if etapa == etapa_cartel:
+                        datos['cartel_recoleccion_programada'] = cartel
+                    return json.dumps(datos)
+
+                with patch.object(self.S, '_cache', __import__('collections').OrderedDict()), patch.object(
+                        V, '_llamar', side_effect=responder):
+                    r = self.post('prueba')
+                self.assertEqual(r.status_code, 200, r.text)
+                salida = r.json()
+                self.assertTrue(vistos and all(vistos))
+                self.assertIn('retiro_escombros', {p['key'] for p in salida['problemas']})
+                if esperado:
+                    self.assertTrue(salida['recoleccion_programada']['visible'])
+                    self.assertEqual(salida['solicitudes_sugeridas']['estado'], 'no_aplica')
+                    self.assertEqual(salida['solicitudes_sugeridas']['servicios'], [])
+                else:
+                    self.assertNotIn('recoleccion_programada', salida)
+                    self.assertNotEqual(salida['solicitudes_sugeridas']['estado'], 'no_aplica')
+
     def test_vidrios_sueltos_necesitan_respaldo_y_conservan_los_otros_servicios(self):
         for indicio, vidrio, retiro in (
                 ('Fragmentos de vidrio sobre la vereda.', 'fragmentos_en_via_publica', True),

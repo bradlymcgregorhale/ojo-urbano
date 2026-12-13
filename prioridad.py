@@ -217,6 +217,9 @@ def proponer_solicitudes(publica):
                  'requiere_confirmacion': True, 'motivo': None}
     if evaluacion.get('rechazada'):
         return dict(resultado, estado='no_aplica', motivo='La foto requiere reemplazo.')
+    if (publica.get('recoleccion_programada') or {}).get('visible') is True:
+        return dict(resultado, estado='no_aplica',
+                    motivo='Hay un cartel de Recolección Programada: el retiro ya está agendado.')
     if (candidatos and (evaluacion.get('requiere_revision')
             or evaluacion.get('requiere_foto_complementaria')
             or evaluacion.get('ambito') in {'mixto', 'indeterminado'}
