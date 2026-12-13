@@ -82,7 +82,6 @@ ESTADOS_CARGA = {
     'tipo_bolsa': ('consorcio_negra', 'rafia_o_corralon', 'transparente_o_color', 'supermercado',
                    'bolson_con_asas', 'otra'),
 }
-# El residuo común llena la bolsa hasta el cierre. La carga pesada la deja a medio llenar.
 BOLSAS_OPACAS = ('consorcio_negra', 'rafia_o_corralon')
 
 
@@ -180,7 +179,8 @@ def _leer_recuento(valor):
     return None
 
 
-def _leer(modelo, texto, vistas, etapa, permitidas=None, esfuerzo='low', *, contexto='', contar_alcance=False):
+def _leer(modelo, texto, vistas, etapa, permitidas=None, esfuerzo='low', *, contexto='', contar_alcance=False,
+          ampliar_retiros=False):
     nombre = 'prueba_' + etapa
     try:
         schema = _ALCANCE if permitidas is None else {
@@ -206,6 +206,8 @@ def _leer(modelo, texto, vistas, etapa, permitidas=None, esfuerzo='low', *, cont
                     {'role': 'user', 'content': vistas}]
         # El límite de salida incluye el razonamiento, además del JSON.
         limite = 550 if etapa == 'decision' else 1400
+        if etapa == 'retiros' and ampliar_retiros and not modos.con_reservas():
+            limite = 2100
         valor = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=limite, intentos=1,
                               etapa=nombre, esquema=schema, esfuerzo=esfuerzo))
         if not isinstance(valor, dict):
@@ -280,14 +282,14 @@ def _inicio(scores, claves):
     return TEXTOS['inicio'] + '\nAclaraciones para esta escena\n' + reglas + '\nClaves válidas\n' + ', '.join(claves)
 
 
-def _grupo(modelo, etapa, vistas):
+def _grupo(modelo, etapa, vistas, *, ampliar_retiros=False):
     claves = GRUPOS[etapa]
     texto = ('Evaluá sólo estas claves de Ojo Urbano: ' + ', '.join(claves) + '.\n'
              'Usá la foto y sus acercamientos. Respondé con el JSON pedido, sin herramientas. '
              'Confirmá únicamente con evidencia específica. Cuando un servicio sea plausible pero falte '
              'evidencia, usá dudosas. La evidencia identifica el objeto, su ubicación y la señal concreta. '
              'La misma clave aparece una vez. Omití claves que no se observan ni son plausibles.\n' + TEXTOS[etapa])
-    return _leer(modelo, texto, vistas, etapa, claves, esfuerzo='medium')
+    return _leer(modelo, texto, vistas, etapa, claves, esfuerzo='medium', ampliar_retiros=ampliar_retiros)
 
 
 _VIDRIO_ROTO = re.compile(
@@ -431,7 +433,22 @@ def _venta_en_la_calle(modelo, vistas):
     return None
 
 
-def _carga_de_obra(modelo, vistas):
+def _carga_compacta(valor):
+    """Revisá la pila de sacos llenos o superpuestos. El polvo solo no alcanza."""
+    if type(valor.get('cantidad')) is not int or valor['cantidad'] < 2:
+        return False
+    if valor['contenido_visible'] == 'obra':
+        return True
+    if valor['juicio'] != 'obra_probable' or valor.get('polvo_de_obra') is not True:
+        return False
+    if valor['relieve'] == 'aristas_o_puntas_duras':
+        return True
+    return (valor['uniformidad'] == 'bultos_parecidos_entre_si'
+            and valor['silueta'] == 'columna_o_bloque_de_caras_rectas'
+            and valor['postura'] == 'erguidas_como_columna')
+
+
+def _carga_de_obra(modelo, vistas, *, exigir_pila=False):
     """Evidencia si la carga de las bolsas se comporta como material de obra, aunque no se vea."""
     esquema = _objeto({'hay_bolsas_cerradas': {'type': 'boolean'}, 'cantidad': {'type': 'integer'},
                        **{k: {'type': 'string', 'enum': list(v)} for k, v in ESTADOS_CARGA.items()},
@@ -445,8 +462,13 @@ def _carga_de_obra(modelo, vistas):
         if (not isinstance(evidencia, str) or not evidencia.strip()
                 or any(valor.get(k) not in opciones for k, opciones in ESTADOS_CARGA.items())):
             raise ValueError('Lectura de carga incompleta')
-        if (valor.get('hay_bolsas_cerradas') is True
-                and valor['llenado'] == ESTADOS_CARGA['llenado'][0] and valor['juicio'] != 'comun_probable'
+        perfil = modos.perfil_actual()
+        en_prueba = perfil is not None and perfil.modo == 'prueba'
+        # Para cambiar una recolección confirmada sin otra lectura de la pila, el cuello solo no alcanza.
+        parcial = valor['llenado'] == 'parcial_con_cuello_sobrante' and not exigir_pila
+        if (valor.get('hay_bolsas_cerradas') is True and valor['juicio'] != 'comun_probable'
+                and (parcial or en_prueba and _carga_compacta(valor))
+                and not (en_prueba and valor['tipo_bolsa'] == 'bolson_con_asas')
                 and valor['contenido_visible'] in ('obra', 'ninguno')
                 # El retiro corresponde sólo a lo que está en la vía pública.
                 and valor['lugar'] == ESTADOS_CARGA['lugar'][0]
@@ -581,11 +603,13 @@ def _recuento(*lecturas):
 
 
 _BOLSAS = re.compile(r'\b(?:bolsas?|sacos?)\b')
+_CALLE_Y_ALTURA = re.compile(r"(?:\d{1,2} de )?[^\W\d_][\w.' -]{0,89}[ \t]+\d{1,5}\.?", re.I)
 _CONTENIDO_NO_VISIBLE = re.compile(
     r'\b(?:contenido (?:oculto|ambiguo|indeterminado)|no se distingue (?:que residuos|el contenido))\b')
-_RESIDUOS_COMUNES_APARTE = re.compile(
-    r'\b(?:separad[ao]s?|aparte|cart[oó]n|cartones|cajas?|envoltorios?|'
-    r'comida|envases?|papeles?|botellas?)\b')
+_RESIDUOS = r'separad[ao]s?|aparte|cart[oó]n|cartones|cajas?|envoltorios?|comida|envases?'
+_RESIDUOS_COMUNES_APARTE = re.compile(rf'\b(?:{_RESIDUOS}|papeles?|botellas?)\b')
+_OTRO_GRUPO = re.compile(
+    rf'\b(?:{_RESIDUOS}|otro grupo|otra pila|otras bolsas|residuos dom[eé]sticos visibles)\b')
 
 
 def _excluir_indicios_insuficientes(fuentes, confirmadas, dudas, pedidos, retiros, solo_opacas=None):
@@ -605,8 +629,7 @@ def _excluir_indicios_insuficientes(fuentes, confirmadas, dudas, pedidos, retiro
         fuentes.pop('retiro_poda', None)
     comunes = confirmadas.get('recoleccion', '').casefold()
     if ('retiro_escombros' in fuentes and re.search(r'\bbolsas? negras?\b', comunes)
-            and not re.search(r'\b(?:separad[ao]s?|aparte|cart[oó]n|cartones|cajas?|envoltorios?|'
-                              r'comida|envases?|papeles?|botellas?)\b', comunes)):
+            and not _RESIDUOS_COMUNES_APARTE.search(comunes)):
         fuentes.pop('recoleccion', None)
     duda_retiros = V._norm_texto(retiros.get('dudosas', {}).get('recoleccion', ''))
     if ('recoleccion' in fuentes and _BOLSAS.search(comunes)
@@ -734,7 +757,9 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     claves = tuple(k for k in categorias if k != 'sin_problema')
     scores = {p['key']: p['score'] for p in local.get('probabilidades') or []}
     foto, detalles = _vistas(img), _vistas(img, detalles=True)
-    tareas = [lambda: _grupo(luna, 'retiros', detalles)]
+    # Si compiten los dos retiros, dejá margen para completar el JSON en una sola consulta.
+    conflicto_bolsas = scores.get('retiro_escombros', 0) >= .50 and scores.get('recoleccion', 0) >= .50
+    tareas = [lambda: _grupo(luna, 'retiros', detalles, ampliar_retiros=conflicto_bolsas)]
     if any(scores.get(k, 0) >= .20 for k in GRUPOS['contenedores']):
         tareas.append(lambda: _grupo(luna, 'contenedores', detalles))
     tareas.append(lambda: _leer(luna, _inicio(scores, claves), foto, 'inicio', claves))
@@ -882,6 +907,7 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     conteos_previos = retiros.get('recuento'), final.get('recuento')
     recuento = _recuento(*conteos_previos)
     pila_corroborada = False
+    carga_incompatible = False
     if ('retiro_escombros' not in fuentes and scores.get('retiro_escombros', 0) >= .98
             and (local.get('escombros_mixtos') or 0) >= .95
             and modos.caben_apoyos('prueba_alcance', 'prueba_alcance')):
@@ -894,6 +920,9 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
                          'obra en otro sector de la foto. La presencia de poda no los descarta.')
         alcances = V._map_modelos((luna, apoyo),
             lambda modelo: _leer(modelo, pregunta, foto, 'alcance', contar_alcance=falta_conteo))
+        carga_incompatible = any(
+            r.get('ubicacion') == 'privada' or r.get('presentacion') == 'solo_bolson_izado'
+            or r.get('material') == 'incompatible_visible' for r in alcances if r)
         if all(isinstance(r, dict) for r in alcances):
             # Con daño de pavimento falta distinguir una pila de los fragmentos de la rotura.
             cuentas_informadas = {cuenta for cuenta in conteos_previos if cuenta is not None}
@@ -933,18 +962,25 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     escombros, pregunta = 'retiro_escombros', '¿Qué hay en las bolsas?'
     sin_contenido = [k for k in (recoleccion, escombros)
                      if dudas.get(k, '').endswith(pregunta) or _BOLSAS.search(V._norm_texto(dudas.get(k, '')))]
-    if (not contexto and escombros in claves and escombros not in fuentes
-            and (sin_contenido or pila_corroborada) and True not in votos_bolson
+    comunes = confirmadas.get(recoleccion, '').casefold()
+    bolsas_en_disputa = conflicto_bolsas and (sin_contenido or (recoleccion in fuentes and _BOLSAS.search(comunes)))
+    # Una dirección o un pedido ajeno a los retiros no cambia lo que se ve en las bolsas.
+    sin_pedido = not contexto or ('pedidos' in final and pedidos.keys().isdisjoint(GRUPOS['retiros']))
+    duda_sin_pedido = sin_contenido and (not contexto or _CALLE_Y_ALTURA.fullmatch(contexto.strip()))
+    if (escombros in claves and escombros not in fuentes and not carga_incompatible and sin_pedido
+            and (pila_corroborada or bolsas_en_disputa or duda_sin_pedido) and True not in votos_bolson
             and (not modos.con_reservas() or 'prueba_carga' in reservas)
             and modos.caben_apoyos('prueba_carga', opcional=True)):
-        carga = _carga_de_obra(sol, foto)
+        carga = _carga_de_obra(sol, foto, exigir_pila=not (pila_corroborada or sin_contenido))
         if carga:
             fuentes[escombros] = [sol]
             confirmadas[escombros] = carga
             for k in sin_contenido:
                 del dudas[k]
-            comunes = confirmadas.get(recoleccion, '').casefold()
-            if recoleccion in fuentes and _BOLSAS.search(comunes) and not _RESIDUOS_COMUNES_APARTE.search(comunes):
+            # Las mismas bolsas y algunos restos sueltos no justifican otro retiro.
+            otros = retiros.get('confirmadas', {}).get(recoleccion, '').casefold()
+            if (recoleccion in fuentes and _BOLSAS.search(comunes)
+                    and not _OTRO_GRUPO.search(comunes) and not _OTRO_GRUPO.search(otros)):
                 del fuentes[recoleccion]
     if (not fuentes and not confirmadas and scores.get('manteros', 0) >= .50
             and 'prueba_venta' in reservas and pedidos.get('manteros') != 'contradice'

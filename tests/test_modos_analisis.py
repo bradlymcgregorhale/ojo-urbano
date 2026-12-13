@@ -560,6 +560,8 @@ class Configuracion(unittest.TestCase):
             ({'hay_bolsas_cerradas': False}, '.01', True, '', False),
             ({}, '.006', True, '', False),
             ({}, '.01', False, '', False),
+            ({}, '.01', True, 'Av. del Parque 230', True),
+            ({}, '.01', True, '9 de Julio 1234', True),
             ({}, '.01', True, 'Hay bolsas.', False),
         ):
             with self.subTest(cambio=cambio, saldo=saldo, activada=activada, contexto=contexto):
@@ -592,7 +594,8 @@ class Configuracion(unittest.TestCase):
                     fuentes, dudas, lectura = prueba.clasificar(Image.new('RGB', (20, 20)),
                         {'probabilidades': [{'key': 'retiro_escombros', 'score': .92}]},
                         claves, perfil.verificadores, contexto=contexto)
-                self.assertEqual(llamadas.count('prueba_carga'), int(activada and saldo == '.01' and not contexto))
+                sin_pedido = contexto in ('', 'Av. del Parque 230', '9 de Julio 1234')
+                self.assertEqual(llamadas.count('prueba_carga'), int(activada and saldo == '.01' and sin_pedido))
                 self.assertIn('retiro_muebles', fuentes)
                 self.assertNotIn('recoleccion', fuentes)
                 if confirma:
@@ -603,6 +606,118 @@ class Configuracion(unittest.TestCase):
                 else:
                     self.assertNotIn('retiro_escombros', fuentes)
                     self.assertIn('¿Qué hay en las bolsas?', dudas['recoleccion'])
+
+    def test_carga_llena_necesita_material_o_indicios_fisicos_concordantes(self):
+        import prueba_completo as prueba
+
+        carga = {'hay_bolsas_cerradas': True, 'cantidad': 3, 'juicio': 'obra_probable',
+                 'silueta': 'columna_o_bloque_de_caras_rectas', 'llenado': 'llenas_hasta_el_cierre',
+                 'postura': 'erguidas_como_columna', 'uniformidad': 'bultos_parecidos_entre_si',
+                 'relieve': 'liso', 'contenido_visible': 'ninguno', 'lugar': 'vereda_o_calle',
+                 'tipo_bolsa': 'consorcio_negra', 'polvo_de_obra': True,
+                 'evidencia': 'Tres bolsas compactas y parejas con polvo gris.'}
+        apiladas = {'postura': 'mixta', 'silueta': 'irregular', 'relieve': 'aristas_o_puntas_duras'}
+        for cambio, confirma in (
+            ({}, True),
+            (apiladas, True),
+            ({'contenido_visible': 'obra', 'polvo_de_obra': False}, True),
+            ({'juicio': 'comun_probable'}, False),
+            ({'juicio': 'no_distingue'}, False),
+            ({'polvo_de_obra': False}, False),
+            ({'silueta': 'globosa_blanda', 'postura': 'desplomadas_o_acostadas'}, False),
+            ({'uniformidad': 'bultos_distintos'}, False),
+            ({'cantidad': 1}, False),
+            ({'cantidad': 1, 'contenido_visible': 'obra', 'llenado': 'no_se_ve'}, False),
+            ({'cantidad': None, 'contenido_visible': 'obra'}, False),
+            ({'contenido_visible': 'vegetal'}, False),
+            ({'contenido_visible': 'domestico'}, False),
+            ({'tipo_bolsa': 'bolson_con_asas', 'contenido_visible': 'obra'}, False),
+            ({'tipo_bolsa': 'transparente_o_color'}, False),
+            ({'lugar': 'interior_o_propiedad_privada'}, False),
+            ({'lugar': 'pantalla_o_imagen_de_otra_imagen'}, False),
+            ({'hay_bolsas_cerradas': False}, False),
+        ):
+            with (self.subTest(cambio=cambio), M.usar(perfiles()['prueba']),
+                  patch.object(V, '_llamar', return_value=json.dumps(carga | cambio))):
+                evidencia = prueba._carga_de_obra('t/decision', [])
+                self.assertEqual(evidencia, carga['evidencia'] if confirma else None)
+        with M.usar(perfiles()['alto']), patch.object(V, '_llamar', return_value=json.dumps(carga)):
+            self.assertIsNone(prueba._carga_de_obra('t/decision', []))
+        parcial = dict(carga, llenado='parcial_con_cuello_sobrante', juicio='no_distingue')
+        with M.usar(perfiles()['prueba']), patch.object(V, '_llamar', return_value=json.dumps(parcial)):
+            self.assertIsNone(prueba._carga_de_obra('t/decision', [], exigir_pila=True))
+            self.assertEqual(prueba._carga_de_obra('t/decision', []), carga['evidencia'])
+
+    def test_carga_con_direccion_respeta_el_pedido_y_los_residuos_independientes(self):
+        import prueba_completo as prueba
+
+        perfil = perfiles()['prueba']
+        local = {'probabilidades': [{'key': 'retiro_escombros', 'score': .65},
+                                    {'key': 'recoleccion', 'score': .60}]}
+        bolsas = 'Bolsas negras junto al cantero.'
+        for texto, pedido, aparte, esperado in (
+            (bolsas, {}, '', {'retiro_escombros'}),
+            (bolsas, {'vehiculo_abandonado': 'neutral'}, '', {'retiro_escombros'}),
+            (bolsas, {'recoleccion': 'compatible'}, '', {'recoleccion'}),
+            (bolsas, {'retiro_escombros': 'contradice'}, '', {'recoleccion'}),
+            ('Envases sobre la vereda.', {}, '', {'recoleccion'}),
+            ('Bolsas y botellas en otra pila aparte.', {}, '', {'recoleccion', 'retiro_escombros'}),
+            (bolsas, {}, 'Cajas sobre el contenedor.', {'recoleccion', 'retiro_escombros'}),
+        ):
+            def leer(modelo, texto_sistema, vistas, etapa, *args, **kw):
+                if etapa == 'decision':
+                    return {'confirmadas': {'recoleccion': texto}, 'dudosas': {}, 'pedidos': pedido.copy()}
+                otros = {'recoleccion': aparte} if aparte and etapa == 'retiros' else {}
+                return {'confirmadas': otros, 'dudosas': {}}
+
+            with (self.subTest(texto=texto, pedido=pedido, aparte=aparte), M.usar(perfil),
+                  patch.object(prueba, '_leer', side_effect=leer),
+                  patch.object(prueba, '_carga_de_obra', return_value='Aristas y polvo de obra.') as carga):
+                fuentes, _, lector = prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'],
+                                                       perfil.verificadores, contexto='Av. del Parque 123')
+                self.assertEqual(set(fuentes), esperado)
+                self.assertEqual(lector['pedidos'], pedido)
+                self.assertEqual(carga.call_count, int('retiro_escombros' in esperado))
+
+    def test_prueba_retiros_con_reservas_conserva_el_limite_y_no_agrega_una_lectura_sin_saldo(self):
+        import prueba_completo as prueba
+
+        perfil = perfil_con_reservas()
+        local = {'probabilidades': [{'key': 'retiro_escombros', 'score': .65},
+                                    {'key': 'recoleccion', 'score': .60}]}
+        limites = {}
+
+        def responder(modelo, mensajes, *, etapa, max_tokens, **opciones):
+            limites[etapa] = max_tokens
+            return json.dumps({'confirmadas': [{'key': 'recoleccion', 'evidencia': 'Bolsas descartadas.'}],
+                               'dudosas': [], 'pedidos': []})
+
+        with M.usar(perfil), patch.object(V, '_llamar', side_effect=responder):
+            fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'],
+                                              perfil.verificadores, contexto='Av. del Parque 123')
+        self.assertEqual(limites, {'prueba_retiros': 1400, 'prueba_inicio': 1400, 'prueba_decision': 550})
+        self.assertEqual(set(fuentes), {'recoleccion'})
+
+    def test_carga_no_pisa_el_alcance_que_descarta_el_retiro(self):
+        import prueba_completo as prueba
+
+        perfil = perfiles()['prueba']
+        local = {'probabilidades': [{'key': 'retiro_escombros', 'score': .99},
+                                    {'key': 'recoleccion', 'score': .61}], 'escombros_mixtos': .97}
+        for motivo in ({'material': 'incompatible_visible'}, {'ubicacion': 'privada'},
+                       {'presentacion': 'solo_bolson_izado'}):
+            def leer(modelo, texto, vistas, etapa, *args, **kw):
+                if etapa == 'alcance':
+                    return {'ubicacion': 'publica', 'presentacion': 'sacos_portables_o_suelto',
+                            'material': 'tapado_o_ambiguo', 'residuos_comunes_aparte': 'no', **motivo}
+                return {'confirmadas': {'recoleccion': 'Bolsas en la vereda.'}, 'dudosas': {}, 'pedidos': {}}
+
+            with (self.subTest(motivo=motivo), M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer),
+                  patch.object(prueba, '_carga_de_obra') as carga):
+                fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'],
+                                                  perfil.verificadores, contexto='Av. del Parque 123')
+                self.assertEqual(set(fuentes), {'recoleccion'})
+                carga.assert_not_called()
 
     def test_carga_de_obra_revisa_bolsas_que_la_decision_deja_en_duda(self):
         import prueba_completo as prueba
@@ -616,7 +731,8 @@ class Configuracion(unittest.TestCase):
                     dudosas = {'recoleccion': motivo} if etapa == 'decision' else {}
                     return {'confirmadas': {}, 'dudosas': dudosas}
 
-                def carga(modelo, vistas):
+                def carga(modelo, vistas, *, exigir_pila):
+                    self.assertFalse(exigir_pila)
                     etapas.append(modelo)
                     return 'Dos bolsas paradas en bloque, con cuello sobrante.'
 
@@ -1559,6 +1675,75 @@ class ApiModos(unittest.TestCase):
                     self.assertIs(salida['verificacion_escombros']['bolsas_recuento_completo'], exacto)
                     self.assertEqual(salida['verificacion_escombros']['bolsas_fuentes'],
                                      sum(type(cuenta) is int for cuenta in (dirigida, final)))
+
+    def test_prueba_revisa_bolsas_con_direccion_sin_duplicar_el_retiro(self):
+        clave = 'retiro_escombros'
+        foto = {'file': ('foto.jpg', self.foto, 'image/jpeg')}
+        for pila, contexto, corte in (
+            (True, '', False), (True, 'Av. Del Trabajo 1234', False),
+            (False, 'Calle Norte 234', False), (False, 'Calle Norte 234', True),
+        ):
+            local = {'predichas': [], 'gravedad': {}, 'escombros_mixtos': 1 if pila else .04,
+                     'probabilidades': [{'key': clave, 'score': 1 if pila else .67},
+                                        {'key': 'recoleccion', 'score': .02 if pila else .66}]}
+            etapas = []
+
+            def contenido(etapa, mensajes):
+                if etapa == 'prueba_decision':
+                    comunes = ('Bolsas negras y papas sueltas en la vereda.' if pila else
+                               'Bolsas negras y botellas plásticas descartadas junto al cantero.')
+                    return json.dumps({'confirmadas': [{'key': 'recoleccion', 'evidencia': comunes}],
+                                       'pedidos': [], 'dudosas': []})
+                if etapa == 'prueba_alcance':
+                    return json.dumps({'ubicacion': 'publica', 'presentacion': 'sacos_portables_o_suelto',
+                                       'material': 'tapado_o_ambiguo', 'residuos_comunes_aparte': 'no',
+                                       'evidencia': 'Bolsas cerradas en fila.', 'bolsas_visibles': 3,
+                                       'bolsas_adicionales_posibles': True})
+                if etapa == 'prueba_carga':
+                    self.assertEqual([v['type'] for v in mensajes[1]['content']], ['image_url'])
+                    return json.dumps({'hay_bolsas_cerradas': True, 'cantidad': 3, 'juicio': 'obra_probable',
+                                       'silueta': 'columna_o_bloque_de_caras_rectas',
+                                       'llenado': 'llenas_hasta_el_cierre', 'postura': 'mixta',
+                                       'uniformidad': 'bultos_parecidos_entre_si', 'relieve': 'aristas_o_puntas_duras',
+                                       'contenido_visible': 'ninguno', 'lugar': 'vereda_o_calle',
+                                       'tipo_bolsa': 'consorcio_negra', 'polvo_de_obra': True,
+                                       'evidencia': 'Sacos con polvo y aristas que tensan el plástico.'})
+                return '{"confirmadas":[],"dudosas":[]}'
+
+            def responder(req, *_):
+                pedido = json.loads(req.data)
+                propiedades = pedido['response_format']['json_schema']['schema']['properties']
+                etapa = next((nombre for campo, nombre in (
+                    ('juicio', 'prueba_carga'), ('objetos', 'prueba_decision'), ('ubicacion', 'prueba_alcance'),
+                    ('bolsas_visibles', 'prueba_retiros')) if campo in propiedades), 'prueba_inicio')
+                etapas.append(etapa)
+                if etapa == 'prueba_retiros':
+                    self.assertEqual(pedido['max_tokens'], 1400 if pila else 2100)
+                    self.assertEqual(pedido['reasoning']['effort'], 'medium')
+                truncada = etapa == 'prueba_retiros' and corte
+                return {'usage': {'total_tokens': 2110 if truncada else 10, 'cost': .001},
+                        'choices': [{'finish_reason': 'length' if truncada else 'stop',
+                                     'message': {'content': None if truncada else contenido(etapa, pedido['messages'])}}]}
+
+            with (self.subTest(pila=pila, contexto=contexto, corte=corte), patch.object(self.S, 'CACHE_MAX', 0),
+                  patch.object(self.S, 'clasificar_local', return_value=local),
+                  patch.object(V, '_pedir_http', side_effect=responder)):
+                r = self.cliente.post('/clasificar', files=foto, data={'modo': 'prueba', 'contexto': contexto})
+                self.assertEqual(r.status_code, 200, r.text)
+                salida = r.json()
+                self.assertCountEqual(etapas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision',
+                                               'prueba_carga'] + ['prueba_alcance'] * (2 if pila else 0))
+                self.assertEqual(salida['analisis_estado'], 'parcial' if corte else 'completo')
+                self.assertEqual(salida['consumo_api']['intentos'], len(etapas))
+                self.assertEqual(salida['costo_api'], .006 if pila else .004)
+                self.assertEqual(salida['tokens_api'], 10 * len(etapas) + (2100 if corte else 0))
+                self.assertEqual([p['key'] for p in salida['problemas']], [clave])
+                self.assertEqual(salida['problema_principal']['key'], clave)
+                self.assertEqual(salida['predominante'], clave)
+                self.assertEqual(salida['categorias_contexto'], [])
+                self.assertIsNone(salida['problemas'][0]['bolsas'])
+                if pila:
+                    self.assertEqual(salida['verificacion_escombros']['bolsas_minimo'], 3)
 
     def test_prueba_separa_recuento_de_alcance_y_servicio(self):
         clave = 'retiro_escombros'
