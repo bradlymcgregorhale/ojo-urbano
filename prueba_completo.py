@@ -97,6 +97,8 @@ def _esquema_lectura(clave):
 _LECTURA = _esquema_lectura(_TEXTO)
 _VOLQUETE = 'volquete_mal_dispuesto'
 _NOMBRE_VOLQUETE = re.compile(r'\bvolquetes?\b', re.I)
+_OTRO_RECIPIENTE = re.compile(r'\b(?:contenedor\w*|municipal\w*|tachos?|cestos?)\b', re.I)
+_DANIO_EN_TEXTO = re.compile(r'\b(?:rot[oa]s?|rotura\w*|romp\w*|dan\w*|quemad\w*|rajad\w*|partid\w*|agujer\w*|abollad\w*|sin (?:tapa|pedal|ruedas?)|tapa|pedal\w*|ruedas?|bisagras?|volcad\w*|desarmad\w*|incendi\w*)\b')
 _LECTURA_VOLQUETE = _esquema_lectura({'type': 'string', 'enum': [_VOLQUETE]})
 _REGLA_VOLQUETE = (cargar_prompt('rubrica/categorias/volquete_mal_dispuesto')
                    + '\nEvaluá únicamente ese servicio. Si sólo hay un contenedor municipal o si el '
@@ -789,6 +791,14 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
             dudas[cordon] = evidencia
             if pedidos.get(cordon) == 'compatible':
                 pedidos[cordon] = 'neutral'
+    reparacion = 'reparacion_contenedor'
+    if (reparacion in confirmadas and scores.get(reparacion, 0) < .50
+            and not _DANIO_EN_TEXTO.search(V._norm_texto(contexto or ''))
+            and not any(reparacion in lectura.get('confirmadas', {}) for lectura in previas)):
+        # Una sola lectura de la rotura, sin otro lector, el modelo local ni el texto vecinal, queda en duda.
+        dudas[reparacion] = confirmadas.pop(reparacion)
+        if pedidos.get(reparacion) == 'compatible':
+            pedidos[reparacion] = 'neutral'
     fuentes = {k: [sol] for k in confirmadas}
     fuentes_para_herraje = []
     tipo_actual = set(confirmadas).intersection(TIPOS)
@@ -951,6 +961,12 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
             if desborde_sin_tipo:
                 fuentes.pop(desborde)
                 confirmadas.pop(desborde)
+    evidencia_desborde = confirmadas.get(desborde, '')
+    if (_VOLQUETE in fuentes and desborde in fuentes and not any(tipo in fuentes for tipo in TIPOS)
+            and _NOMBRE_VOLQUETE.search(evidencia_desborde) and not _OTRO_RECIPIENTE.search(evidencia_desborde)):
+        # El desborde descripto es el del volquete ya confirmado: no hay contenedor municipal que vaciar.
+        fuentes.pop(desborde)
+        confirmadas.pop(desborde)
     evidencia_vidrios = next((confirmadas[k] for k in ('barrido', 'recoleccion', 'retiro_escombros')
                               if k in fuentes and _VIDRIO_ROTO.search(V._norm_texto(confirmadas.get(k, '')))), '')
     muebles = 'retiro_muebles'

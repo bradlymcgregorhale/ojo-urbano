@@ -1264,6 +1264,69 @@ class ApiModos(unittest.TestCase):
                 esperadas = {volquete if esperar_consulta and revision == 'confirmadas' else municipal}
                 self.assertEqual(claves, esperadas | ({tipo} if tipo else set()))
 
+    def test_desborde_descripto_en_el_volquete_confirmado_no_pide_vaciar_un_contenedor(self):
+        municipal = 'contenedor_desbordado'
+        volquete = 'volquete_mal_dispuesto'
+        for evidencia, tipo, contexto, esperar_desborde in (
+                ('Bolsas y cartones rebasan el borde del volquete.', None, '', False),
+                ('Bolsas y cartones rebasan el borde del volquete.', None,
+                 'volquete mal predispuesto lleno de basuras desbordado', False),
+                ('Bolsas en la boca del contenedor municipal junto al volquete.', None, '', True),
+                ('Bolsas y cartones rebasan el borde del volquete.', 'contenedor_humedos_lateral', '', True),
+                ('Bolsas sobre la tapa.', None, '', True)):
+            with self.subTest(evidencia=evidencia, tipo=tipo, contexto=contexto):
+                def responder(modelo, mensajes, **opciones):
+                    datos = {'confirmadas': [], 'dudosas': []}
+                    if opciones['etapa'] == 'prueba_decision':
+                        datos['confirmadas'] += [
+                            {'key': volquete, 'evidencia': 'Volquete en la calzada, cargado por encima del borde.'},
+                            {'key': municipal, 'evidencia': evidencia},
+                            {'key': 'recoleccion', 'evidencia': 'Cartones en la calzada fuera del volquete.'}]
+                        if tipo:
+                            datos['confirmadas'].append({'key': tipo, 'evidencia': 'Contenedor negro.'})
+                    return json.dumps(datos)
+
+                with patch.object(self.S, '_cache', __import__('collections').OrderedDict()), patch.object(
+                        V, '_llamar', side_effect=responder):
+                    r = self.cliente.post('/clasificar', files={'file': ('foto.jpg', self.foto, 'image/jpeg')},
+                                          data={'modo': 'prueba', 'contexto': contexto})
+                self.assertEqual(r.status_code, 200, r.text)
+                problemas = {p['key'] for p in r.json()['problemas']}
+                self.assertIn(volquete, problemas)
+                self.assertIn('recoleccion', problemas)
+                self.assertEqual(municipal in problemas, esperar_desborde)
+
+    def test_rotura_de_contenedor_vista_por_un_solo_lector_queda_en_duda(self):
+        reparacion = 'reparacion_contenedor'
+        for contexto, previa, esperar_reclamo in (
+                ('Quintana bocayuva 950', False, False),
+                ('', False, False),
+                ('contenedor roto en la esquina', False, True),
+                ('', True, True)):
+            with self.subTest(contexto=contexto, previa=previa):
+                def responder(modelo, mensajes, **opciones):
+                    etapa = opciones['etapa']
+                    datos = {'confirmadas': [], 'dudosas': []}
+                    if etapa == 'prueba_decision':
+                        datos['confirmadas'] += [
+                            {'key': reparacion, 'evidencia': 'Carcasa agrietada en la esquina superior izquierda.'},
+                            {'key': 'recoleccion', 'evidencia': 'Bolsa abierta junto al cordón.'}]
+                    elif previa and etapa == 'prueba_inicio':
+                        datos['confirmadas'].append({'key': reparacion, 'evidencia': 'Tapa partida.'})
+                    return json.dumps(datos)
+
+                with patch.object(self.S, '_cache', __import__('collections').OrderedDict()), patch.object(
+                        V, '_llamar', side_effect=responder):
+                    r = self.cliente.post('/clasificar', files={'file': ('foto.jpg', self.foto, 'image/jpeg')},
+                                          data={'modo': 'prueba', 'contexto': contexto})
+                self.assertEqual(r.status_code, 200, r.text)
+                salida = r.json()
+                problemas = {p['key'] for p in salida['problemas']}
+                self.assertIn('recoleccion', problemas)
+                self.assertEqual(reparacion in problemas, esperar_reclamo)
+                if not esperar_reclamo:
+                    self.assertIn(reparacion, {p['key'] if isinstance(p, dict) else p for p in salida['en_duda']})
+
     def test_vidrios_sueltos_necesitan_respaldo_y_conservan_los_otros_servicios(self):
         for indicio, vidrio, retiro in (
                 ('Fragmentos de vidrio sobre la vereda.', 'fragmentos_en_via_publica', True),
