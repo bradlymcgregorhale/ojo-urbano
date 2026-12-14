@@ -1,4 +1,5 @@
 """Contrato de perfiles, aislamiento y límites de llamadas sin red ni pesos."""
+import base64
 import concurrent.futures
 import asyncio
 from contextlib import ExitStack
@@ -672,7 +673,7 @@ class Configuracion(unittest.TestCase):
 
             with (self.subTest(texto=texto, pedido=pedido, aparte=aparte), M.usar(perfil),
                   patch.object(prueba, '_leer', side_effect=leer),
-                  patch.object(prueba, '_carga_de_obra', return_value='Aristas y polvo de obra.') as carga):
+                  patch.object(prueba, '_revisar_carga', return_value=('Aristas y polvo de obra.', None)) as carga):
                 fuentes, _, lector = prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'],
                                                        perfil.verificadores, contexto='Av. del Parque 123')
                 self.assertEqual(set(fuentes), esperado)
@@ -713,7 +714,7 @@ class Configuracion(unittest.TestCase):
                 return {'confirmadas': {'recoleccion': 'Bolsas en la vereda.'}, 'dudosas': {}, 'pedidos': {}}
 
             with (self.subTest(motivo=motivo), M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer),
-                  patch.object(prueba, '_carga_de_obra') as carga):
+                  patch.object(prueba, '_revisar_carga') as carga):
                 fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'],
                                                   perfil.verificadores, contexto='Av. del Parque 123')
                 self.assertEqual(set(fuentes), {'recoleccion'})
@@ -731,12 +732,13 @@ class Configuracion(unittest.TestCase):
                     dudosas = {'recoleccion': motivo} if etapa == 'decision' else {}
                     return {'confirmadas': {}, 'dudosas': dudosas}
 
-                def carga(modelo, vistas, *, exigir_pila):
+                def carga(modelo, vistas, *, exigir_pila, comparar):
                     self.assertFalse(exigir_pila)
+                    self.assertFalse(comparar)
                     etapas.append(modelo)
-                    return 'Dos bolsas paradas en bloque, con cuello sobrante.'
+                    return 'Dos bolsas paradas en bloque, con cuello sobrante.', None
 
-                with patch.object(prueba, '_leer', side_effect=leer), patch.object(prueba, '_carga_de_obra', side_effect=carga):
+                with patch.object(prueba, '_leer', side_effect=leer), patch.object(prueba, '_revisar_carga', side_effect=carga):
                     fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), {},
                         ('recoleccion', 'retiro_escombros'), ('t/sol', 't/luna', 't/apoyo'))
                 self.assertEqual(etapas, ['t/sol'] if consulta else [])
@@ -762,7 +764,7 @@ class Configuracion(unittest.TestCase):
                     return {'confirmadas': confirmadas, 'dudosas': {}}
 
                 with patch.object(prueba, '_leer', side_effect=leer), \
-                        patch.object(prueba, '_carga_de_obra', return_value='Sacos parados en bloque.') as carga:
+                        patch.object(prueba, '_revisar_carga', return_value=('Sacos parados en bloque.', None)) as carga:
                     fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), local,
                         ('recoleccion', 'retiro_escombros'), ('t/sol', 't/luna', 't/apoyo'))
                 self.assertEqual(sorted(fuentes), esperado)
@@ -1678,10 +1680,15 @@ class ApiModos(unittest.TestCase):
 
     def test_prueba_revisa_bolsas_con_direccion_sin_duplicar_el_retiro(self):
         clave = 'retiro_escombros'
-        foto = {'file': ('foto.jpg', self.foto, 'image/jpeg')}
-        for pila, contexto, corte in (
-            (True, '', False), (True, 'Av. Del Trabajo 1234', False),
-            (False, 'Calle Norte 234', False), (False, 'Calle Norte 234', True),
+        original = io.BytesIO()
+        Image.new('RGB', (900, 1700)).save(original, format='JPEG')
+        foto = {'file': ('foto.jpg', original.getvalue(), 'image/jpeg')}
+        for pila, contexto, corte, grupos in (
+            (True, '', False, 'solo_pila'), (True, 'Av. Del Trabajo 1234', False, 'solo_pila'),
+            (False, 'Calle Norte 234', False, 'solo_pila'), (False, 'Calle Norte 234', True, 'solo_pila'),
+            (True, 'Av. Del Trabajo 1234', False, 'pila_principal'),
+            (True, 'Av. Del Trabajo 1234', False, 'comunes_principales'),
+            (True, 'Av. Del Trabajo 1234', False, 'dos_grupos'),
         ):
             local = {'predichas': [], 'gravedad': {}, 'escombros_mixtos': 1 if pila else .04,
                      'probabilidades': [{'key': clave, 'score': 1 if pila else .67},
@@ -1701,7 +1708,10 @@ class ApiModos(unittest.TestCase):
                                        'bolsas_adicionales_posibles': True})
                 if etapa == 'prueba_carga':
                     self.assertEqual([v['type'] for v in mensajes[1]['content']], ['image_url'])
+                    imagen = mensajes[1]['content'][0]['image_url']['url'].split(',')[1]
+                    self.assertEqual(Image.open(io.BytesIO(base64.b64decode(imagen))).height, 1600)
                     return json.dumps({'hay_bolsas_cerradas': True, 'cantidad': 3, 'juicio': 'obra_probable',
+                                       'grupos': grupos,
                                        'silueta': 'columna_o_bloque_de_caras_rectas',
                                        'llenado': 'llenas_hasta_el_cierre', 'postura': 'mixta',
                                        'uniformidad': 'bultos_parecidos_entre_si', 'relieve': 'aristas_o_puntas_duras',
@@ -1720,12 +1730,14 @@ class ApiModos(unittest.TestCase):
                 if etapa == 'prueba_retiros':
                     self.assertEqual(pedido['max_tokens'], 1400 if pila else 2100)
                     self.assertEqual(pedido['reasoning']['effort'], 'medium')
+                if etapa == 'prueba_carga':
+                    self.assertIn(grupos, propiedades['grupos']['enum'])
                 truncada = etapa == 'prueba_retiros' and corte
                 return {'usage': {'total_tokens': 2110 if truncada else 10, 'cost': .001},
                         'choices': [{'finish_reason': 'length' if truncada else 'stop',
                                      'message': {'content': None if truncada else contenido(etapa, pedido['messages'])}}]}
 
-            with (self.subTest(pila=pila, contexto=contexto, corte=corte), patch.object(self.S, 'CACHE_MAX', 0),
+            with (self.subTest(pila=pila, contexto=contexto, corte=corte, grupos=grupos), patch.object(self.S, 'CACHE_MAX', 0),
                   patch.object(self.S, 'clasificar_local', return_value=local),
                   patch.object(V, '_pedir_http', side_effect=responder)):
                 r = self.cliente.post('/clasificar', files=foto, data={'modo': 'prueba', 'contexto': contexto})
@@ -1737,11 +1749,14 @@ class ApiModos(unittest.TestCase):
                 self.assertEqual(salida['consumo_api']['intentos'], len(etapas))
                 self.assertEqual(salida['costo_api'], .006 if pila else .004)
                 self.assertEqual(salida['tokens_api'], 10 * len(etapas) + (2100 if corte else 0))
-                self.assertEqual([p['key'] for p in salida['problemas']], [clave])
-                self.assertEqual(salida['problema_principal']['key'], clave)
-                self.assertEqual(salida['predominante'], clave)
+                esperadas = [clave] if grupos == 'solo_pila' else [clave, 'recoleccion']
+                self.assertCountEqual([p['key'] for p in salida['problemas']], esperadas)
+                principal = {'dos_grupos': None, 'comunes_principales': 'recoleccion'}.get(grupos, clave)
+                self.assertEqual(salida['problema_principal']['key'], principal)
+                if principal:
+                    self.assertEqual(salida['predominante'], principal)
                 self.assertEqual(salida['categorias_contexto'], [])
-                self.assertIsNone(salida['problemas'][0]['bolsas'])
+                self.assertIsNone(next(p['bolsas'] for p in salida['problemas'] if p['key'] == clave))
                 if pila:
                     self.assertEqual(salida['verificacion_escombros']['bolsas_minimo'], 3)
 

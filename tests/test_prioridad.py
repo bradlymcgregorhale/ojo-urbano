@@ -5,6 +5,26 @@ import prioridad as P
 
 
 class PrioridadTest(unittest.TestCase):
+    def test_la_comparacion_de_carga_solo_ordena_los_dos_retiros_en_prueba(self):
+        lector = {'ok': True, 'modelo': 't/decision', 'prioridad_carga': 'retiro_escombros'}
+        problemas = [{'key': 'recoleccion'}, {'key': 'retiro_escombros'}]
+        base = {'modo': 'prueba', 'analisis_estado': 'completo', 'problemas': problemas}
+        for cambio, lectores, esperado in (
+            ({}, [lector], 'retiro_escombros'),
+            ({}, [dict(lector, prioridad_carga='recoleccion')], 'recoleccion'),
+            ({}, [dict(lector, prioridad_carga='barrido')], None),
+            ({}, [dict(lector, ok=False)], None),
+            ({'analisis_estado': 'parcial'}, [lector], None),
+            ({'modo': 'alto'}, [lector], None),
+            ({'contexto_visual': {'suficiente': False}}, [lector], None),
+            ({'problemas': problemas + [{'key': 'retiro_poda'}]}, [lector], None),
+        ):
+            with self.subTest(cambio=cambio, lectores=lectores):
+                resultado = P.seleccionar(base | cambio, lectores)
+                self.assertEqual(resultado['key'], esperado)
+                if esperado:
+                    self.assertEqual(resultado['criterio'], 'escena')
+
     def test_prueba_propone_solo_los_pedidos_confirmados_si_son_varios(self):
         retiro, vereda = 'retiro_muebles', 'reparacion_vereda'
         base = {'modo': 'prueba', 'analisis_estado': 'completo', 'foto_valida': True}

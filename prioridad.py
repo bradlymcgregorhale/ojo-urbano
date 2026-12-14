@@ -164,6 +164,15 @@ def seleccionar(publica, verificadores, comparacion=None):
         key = next(iter(confirmados))
         return {'key': key, 'estado': 'seleccionado', 'criterio': 'unico_confirmado',
                 'motivo': 'Es el único problema confirmado en esta respuesta.'}
+    # Completo (prueba) compara los dos grupos al verificar la carga, en la misma consulta.
+    if (publica.get('modo') == 'prueba' and publica.get('analisis_estado') == 'completo'
+            and confirmados.keys() == {'retiro_escombros', 'recoleccion'}
+            and (publica.get('contexto_visual') or {}).get('suficiente') is not False
+            and len(verificadores) == 1 and verificadores[0].get('ok') is True):
+        clave = verificadores[0].get('prioridad_carga')
+        if clave in ('retiro_escombros', 'recoleccion'):
+            return {'key': clave, 'estado': 'seleccionado', 'criterio': 'escena',
+                    'motivo': FUNDAMENTOS['acumulacion_principal']}
     propuestas = [v.get('prioridad_propuesta') for v in verificadores if v.get('ok') is True]
     propuestas = [p for p in propuestas if isinstance(p, dict)]
     if not propuestas:
