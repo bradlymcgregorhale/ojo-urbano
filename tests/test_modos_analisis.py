@@ -699,6 +699,29 @@ class Configuracion(unittest.TestCase):
         self.assertEqual(limites, {'prueba_retiros': 1400, 'prueba_inicio': 1400, 'prueba_decision': 550})
         self.assertEqual(set(fuentes), {'recoleccion'})
 
+    def test_prueba_retiros_amplia_el_limite_si_coinciden_las_dos_senales_de_escombros(self):
+        import prueba_completo as prueba
+
+        normal = perfiles()['prueba']
+        for perfil, obra, mixtos, esperado in (
+            (normal, .98, .95, 2100), (normal, .979, .95, 1400), (normal, .98, .949, 1400),
+            (normal, 1, None, 1400), (perfil_con_reservas(), 1, 1, 1400),
+        ):
+            local = {'probabilidades': [{'key': 'retiro_escombros', 'score': obra},
+                                        {'key': 'recoleccion', 'score': .02}], 'escombros_mixtos': mixtos}
+            limites = []
+
+            def responder(modelo, mensajes, *, etapa, max_tokens, **opciones):
+                limites.append((etapa, max_tokens))
+                return json.dumps({'confirmadas': [{'key': 'retiro_escombros', 'evidencia': 'Sacos de obra.'}],
+                                   'dudosas': []})
+
+            with (self.subTest(obra=obra, mixtos=mixtos, limite=esperado), M.usar(perfil),
+                  patch.object(V, '_llamar', side_effect=responder)):
+                prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'], perfil.verificadores)
+                self.assertCountEqual(limites, [('prueba_retiros', esperado), ('prueba_inicio', 1400),
+                                                ('prueba_decision', 550)])
+
     def test_carga_no_pisa_el_alcance_que_descarta_el_retiro(self):
         import prueba_completo as prueba
 
@@ -1687,6 +1710,7 @@ class ApiModos(unittest.TestCase):
             (True, '', False, 'solo_pila'), (True, 'Av. Del Trabajo 1234', False, 'solo_pila'),
             (False, 'Calle Norte 234', False, 'solo_pila'), (False, 'Calle Norte 234', True, 'solo_pila'),
             (True, 'Av. Del Trabajo 1234', False, 'pila_principal'),
+            (True, 'Av. Del Trabajo 1234', True, 'pila_principal'),
             (True, 'Av. Del Trabajo 1234', False, 'comunes_principales'),
             (True, 'Av. Del Trabajo 1234', False, 'dos_grupos'),
         ):
@@ -1728,7 +1752,7 @@ class ApiModos(unittest.TestCase):
                     ('bolsas_visibles', 'prueba_retiros')) if campo in propiedades), 'prueba_inicio')
                 etapas.append(etapa)
                 if etapa == 'prueba_retiros':
-                    self.assertEqual(pedido['max_tokens'], 1400 if pila else 2100)
+                    self.assertEqual(pedido['max_tokens'], 2100)
                     self.assertEqual(pedido['reasoning']['effort'], 'medium')
                 if etapa == 'prueba_carga':
                     self.assertIn(grupos, propiedades['grupos']['enum'])
@@ -1752,6 +1776,8 @@ class ApiModos(unittest.TestCase):
                 esperadas = [clave] if grupos == 'solo_pila' else [clave, 'recoleccion']
                 self.assertCountEqual([p['key'] for p in salida['problemas']], esperadas)
                 principal = {'dos_grupos': None, 'comunes_principales': 'recoleccion'}.get(grupos, clave)
+                if corte and len(esperadas) > 1:
+                    principal = None
                 self.assertEqual(salida['problema_principal']['key'], principal)
                 if principal:
                     self.assertEqual(salida['predominante'], principal)
