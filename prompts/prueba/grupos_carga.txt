@@ -1,0 +1,8 @@
+Si las bolsas del grupo principal fueran de obra, ¿habría además un grupo independiente de\
+ residuos comunes para retirar? En grupos, usá solo_pila si no lo hay. Una botella aislada,\
+ restos dispersos y el material de las mismas bolsas no justifican otro retiro. Si hay un\
+ descarte independiente, como una pila de cajas o bolsas con basura doméstica visible, compará\
+ ambos grupos por el volumen que ocupan y por cuál está en primer plano. Usá pila_principal si\
+ predomina la pila de obra, comunes_principales si predominan los otros residuos o dos_grupos\
+ si no se distingue cuál predomina. Si no podés determinar si hay un grupo aparte, usá\
+ indeterminado.

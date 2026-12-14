@@ -83,6 +83,7 @@ ESTADOS_CARGA = {
                    'bolson_con_asas', 'otra'),
 }
 BOLSAS_OPACAS = ('consorcio_negra', 'rafia_o_corralon')
+GRUPOS_CARGA = ('solo_pila', 'pila_principal', 'comunes_principales', 'dos_grupos', 'indeterminado')
 
 
 def _objeto(propiedades):
@@ -450,10 +451,20 @@ def _carga_compacta(valor):
 
 def _carga_de_obra(modelo, vistas, *, exigir_pila=False):
     """Evidencia si la carga de las bolsas se comporta como material de obra, aunque no se vea."""
+    evidencia, _ = _revisar_carga(modelo, vistas, exigir_pila=exigir_pila)
+    return evidencia
+
+
+def _revisar_carga(modelo, vistas, *, exigir_pila, comparar=False):
     esquema = _objeto({'hay_bolsas_cerradas': {'type': 'boolean'}, 'cantidad': {'type': 'integer'},
                        **{k: {'type': 'string', 'enum': list(v)} for k, v in ESTADOS_CARGA.items()},
                        'polvo_de_obra': {'type': 'boolean'}, 'evidencia': _TEXTO})
-    mensajes = [{'role': 'system', 'content': cargar_prompt('prueba/carga')},
+    texto = cargar_prompt('prueba/carga')
+    if comparar:
+        esquema['properties']['grupos'] = {'type': 'string', 'enum': list(GRUPOS_CARGA)}
+        esquema['required'].append('grupos')
+        texto += '\n' + cargar_prompt('prueba/grupos_carga')
+    mensajes = [{'role': 'system', 'content': texto},
                 {'role': 'user', 'content': vistas}]
     try:
         valor = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=700, intentos=1,
@@ -474,12 +485,13 @@ def _carga_de_obra(modelo, vistas, *, exigir_pila=False):
                 and valor['lugar'] == ESTADOS_CARGA['lugar'][0]
                 # Una bolsa traslúcida deja ver lo que lleva. Sin material a la vista no alcanza.
                 and (valor['tipo_bolsa'] in BOLSAS_OPACAS or valor['contenido_visible'] == 'obra')):
-            return V._texto_limpio(evidencia, V.EVID_MAX)
+            grupos = valor.get('grupos') if comparar else None
+            return V._texto_limpio(evidencia, V.EVID_MAX), grupos if grupos in GRUPOS_CARGA else None
     except modos.ConsultaSinSaldo:
         pass
     except (AttributeError, TypeError, ValueError, OSError):
         modos.fallo('prueba_carga')
-    return None
+    return None, None
 
 
 def _detalle_cordon(img, modelo, voluminoso_sin_corroborar=''):
@@ -967,11 +979,18 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     # Una dirección o un pedido ajeno a los retiros no cambia lo que se ve en las bolsas.
     sin_pedido = not contexto or ('pedidos' in final and pedidos.keys().isdisjoint(GRUPOS['retiros']))
     duda_sin_pedido = sin_contenido and (not contexto or _CALLE_Y_ALTURA.fullmatch(contexto.strip()))
+    prioridad_carga = None
     if (escombros in claves and escombros not in fuentes and not carga_incompatible and sin_pedido
             and (pila_corroborada or bolsas_en_disputa or duda_sin_pedido) and True not in votos_bolson
             and (not modos.con_reservas() or 'prueba_carga' in reservas)
             and modos.caben_apoyos('prueba_carga', opcional=True)):
-        carga = _carga_de_obra(sol, foto, exigir_pila=not (pila_corroborada or sin_contenido))
+        # Con la foto reducida se pierden el polvo y los fragmentos que asoman en las bocas.
+        comparar = recoleccion in fuentes and not modos.con_reservas()
+        vista_carga = foto
+        if comparar and max(img.size) > V.LADO_MAX:
+            vista_carga = [{'type': 'image_url', 'image_url': {'url': V._imagen_data_url(img, lado=1600)}}]
+        carga, grupos = _revisar_carga(sol, vista_carga, exigir_pila=not (pila_corroborada or sin_contenido),
+                                       comparar=comparar)
         if carga:
             fuentes[escombros] = [sol]
             confirmadas[escombros] = carga
@@ -979,8 +998,12 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
                 del dudas[k]
             # Las mismas bolsas y algunos restos sueltos no justifican otro retiro.
             otros = retiros.get('confirmadas', {}).get(recoleccion, '').casefold()
-            if (recoleccion in fuentes and _BOLSAS.search(comunes)
-                    and not _OTRO_GRUPO.search(comunes) and not _OTRO_GRUPO.search(otros)):
+            if grupos == 'pila_principal':
+                prioridad_carga = escombros
+            elif grupos == 'comunes_principales':
+                prioridad_carga = recoleccion
+            elif (recoleccion in fuentes and _BOLSAS.search(comunes) and grupos != 'dos_grupos'
+                    and not _OTRO_GRUPO.search(comunes) and (grupos == 'solo_pila' or not _OTRO_GRUPO.search(otros))):
                 del fuentes[recoleccion]
     if (not fuentes and not confirmadas and scores.get('manteros', 0) >= .50
             and 'prueba_venta' in reservas and pedidos.get('manteros') != 'contradice'
@@ -1038,6 +1061,11 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         confirmadas['retiro_muebles'] = evidencia_vidrios
     modelo = {'modelo': sol, 'ok': True,
               'categorias': [{'key': k, 'evidencia': e} for k, e in confirmadas.items()]}
+    if prioridad_carga and set(fuentes) - V.PRESENCIA == {recoleccion, escombros}:
+        modelo['prioridad_carga'] = prioridad_carga
+        if prioridad_carga == escombros:
+            # A igual gravedad y cantidad de fuentes, la pila queda primero.
+            fuentes[recoleccion] = fuentes.pop(recoleccion)
     if fuentes_para_herraje:
         modelo['_fuentes_para_herraje'] = fuentes_para_herraje
     # Un cartel de Recolección Programada indica que el retiro ya está agendado.
