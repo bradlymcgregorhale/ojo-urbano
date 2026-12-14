@@ -451,7 +451,7 @@ def _carga_compacta(valor):
 
 def _carga_de_obra(modelo, vistas, *, exigir_pila=False):
     """Evidencia si la carga de las bolsas se comporta como material de obra, aunque no se vea."""
-    evidencia, _ = _revisar_carga(modelo, vistas, exigir_pila=exigir_pila)
+    evidencia, _, _ = _revisar_carga(modelo, vistas, exigir_pila=exigir_pila)
     return evidencia
 
 
@@ -486,12 +486,13 @@ def _revisar_carga(modelo, vistas, *, exigir_pila, comparar=False):
                 # Una bolsa traslúcida deja ver lo que lleva. Sin material a la vista no alcanza.
                 and (valor['tipo_bolsa'] in BOLSAS_OPACAS or valor['contenido_visible'] == 'obra')):
             grupos = valor.get('grupos') if comparar else None
-            return V._texto_limpio(evidencia, V.EVID_MAX), grupos if grupos in GRUPOS_CARGA else None
+            return (V._texto_limpio(evidencia, V.EVID_MAX),
+                    grupos if grupos in GRUPOS_CARGA else None, valor.get('cantidad'))
     except modos.ConsultaSinSaldo:
         pass
     except (AttributeError, TypeError, ValueError, OSError):
         modos.fallo('prueba_carga')
-    return None, None
+    return None, None, None
 
 
 def _detalle_cordon(img, modelo, voluminoso_sin_corroborar=''):
@@ -612,6 +613,14 @@ def _recuento(*lecturas):
     if minimo == 0 and not exacto:
         return None
     return {'bolsas_minimo': minimo, 'bolsas_recuento_completo': exacto, 'bolsas_fuentes': len(votos)}
+
+
+def _recuento_pila(recuento, grupos, cantidad):
+    # Si el mínimo incluía bolsas de otro grupo, solo la lectura de carga contó la pila por separado.
+    if (recuento and grupos in ('pila_principal', 'comunes_principales', 'dos_grupos')
+            and type(cantidad) is int and 0 < cantidad < recuento['bolsas_minimo']):
+        return _recuento((cantidad, None))
+    return recuento
 
 
 _BOLSAS = re.compile(r'\b(?:bolsas?|sacos?)\b')
@@ -989,11 +998,12 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         vista_carga = foto
         if comparar and max(img.size) > V.LADO_MAX:
             vista_carga = [{'type': 'image_url', 'image_url': {'url': V._imagen_data_url(img, lado=1600)}}]
-        carga, grupos = _revisar_carga(sol, vista_carga, exigir_pila=not (pila_corroborada or sin_contenido),
-                                       comparar=comparar)
+        carga, grupos, cantidad = _revisar_carga(
+            sol, vista_carga, exigir_pila=not (pila_corroborada or sin_contenido), comparar=comparar)
         if carga:
             fuentes[escombros] = [sol]
             confirmadas[escombros] = carga
+            recuento = _recuento_pila(recuento, grupos, cantidad)
             for k in sin_contenido:
                 del dudas[k]
             # Las mismas bolsas y algunos restos sueltos no justifican otro retiro.
