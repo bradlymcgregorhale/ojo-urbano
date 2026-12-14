@@ -769,9 +769,10 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     claves = tuple(k for k in categorias if k != 'sin_problema')
     scores = {p['key']: p['score'] for p in local.get('probabilidades') or []}
     foto, detalles = _vistas(img), _vistas(img, detalles=True)
-    # Si compiten los dos retiros, dejá margen para completar el JSON en una sola consulta.
+    # Dejá margen para el recuento si compiten los retiros o se prevé revisar el alcance.
     conflicto_bolsas = scores.get('retiro_escombros', 0) >= .50 and scores.get('recoleccion', 0) >= .50
-    tareas = [lambda: _grupo(luna, 'retiros', detalles, ampliar_retiros=conflicto_bolsas)]
+    indicios_escombros = scores.get('retiro_escombros', 0) >= .98 and (local.get('escombros_mixtos') or 0) >= .95
+    tareas = [lambda: _grupo(luna, 'retiros', detalles, ampliar_retiros=conflicto_bolsas or indicios_escombros)]
     if any(scores.get(k, 0) >= .20 for k in GRUPOS['contenedores']):
         tareas.append(lambda: _grupo(luna, 'contenedores', detalles))
     tareas.append(lambda: _leer(luna, _inicio(scores, claves), foto, 'inicio', claves))
@@ -920,8 +921,7 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     recuento = _recuento(*conteos_previos)
     pila_corroborada = False
     carga_incompatible = False
-    if ('retiro_escombros' not in fuentes and scores.get('retiro_escombros', 0) >= .98
-            and (local.get('escombros_mixtos') or 0) >= .95
+    if ('retiro_escombros' not in fuentes and indicios_escombros
             and modos.caben_apoyos('prueba_alcance', 'prueba_alcance')):
         falta_conteo = None in conteos_previos
         pregunta = TEXTOS['alcance']

@@ -98,7 +98,7 @@ La reserva opcional `prueba_venta` permite revisar una foto sin hallazgos cuando
 
 En Completo (prueba), el lector vuelve a mirar la foto si hay dudas sobre el contenido de las bolsas o si dos lecturas ubican una pila en la vía pública y falta identificar el material. Una dirección con altura en el comentario permite la misma revisión. Si el vecino pide un retiro, se evalúa ese pedido con la foto.
 
-Cuando el modelo local da al menos 0,50 a recolección y a escombros, la lectura de retiros tiene hasta 2.100 tokens de salida. Si la decisión general atribuye las bolsas a recolección, se revisa la carga. Para cambiar esa decisión sin otra lectura que confirme la pila, hacen falta al menos dos bolsas, incluso si están a medio llenar. Con `PRUEBA_RESERVAS_USD`, el límite se mantiene en 1.400 tokens y la revisión de carga requiere una reserva de `prueba_carga` y saldo suficiente.
+La lectura de retiros tiene hasta 2.100 tokens de salida si el modelo local da al menos 0,50 a recolección y a escombros, o si escombros alcanza 0,98 y `escombros_mixtos` llega a 0,95. Si la decisión general atribuye las bolsas a recolección, se revisa la carga. Para cambiar esa decisión sin otra lectura que confirme la pila, hacen falta al menos dos bolsas, incluso si están a medio llenar. Con `PRUEBA_RESERVAS_USD`, el límite se mantiene en 1.400 tokens y la revisión de carga requiere una reserva de `prueba_carga` y saldo suficiente.
 
 En Completo (prueba) sin reservas, cuando las bolsas ya figuran para recolección, el lector revisa la foto entera con hasta 1.600 píxeles en el lado mayor. En la misma consulta distingue la pila de obra de los residuos que están aparte. Una botella aislada o unos restos sueltos junto a la pila no justifican un segundo retiro.
 
