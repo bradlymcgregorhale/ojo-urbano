@@ -673,7 +673,7 @@ class Configuracion(unittest.TestCase):
 
             with (self.subTest(texto=texto, pedido=pedido, aparte=aparte), M.usar(perfil),
                   patch.object(prueba, '_leer', side_effect=leer),
-                  patch.object(prueba, '_revisar_carga', return_value=('Aristas y polvo de obra.', None)) as carga):
+                  patch.object(prueba, '_revisar_carga', return_value=('Aristas y polvo de obra.', None, None)) as carga):
                 fuentes, _, lector = prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'],
                                                        perfil.verificadores, contexto='Av. del Parque 123')
                 self.assertEqual(set(fuentes), esperado)
@@ -759,7 +759,7 @@ class Configuracion(unittest.TestCase):
                     self.assertFalse(exigir_pila)
                     self.assertFalse(comparar)
                     etapas.append(modelo)
-                    return 'Dos bolsas paradas en bloque, con cuello sobrante.', None
+                    return 'Dos bolsas paradas en bloque, con cuello sobrante.', None, 2
 
                 with patch.object(prueba, '_leer', side_effect=leer), patch.object(prueba, '_revisar_carga', side_effect=carga):
                     fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), {},
@@ -787,7 +787,7 @@ class Configuracion(unittest.TestCase):
                     return {'confirmadas': confirmadas, 'dudosas': {}}
 
                 with patch.object(prueba, '_leer', side_effect=leer), \
-                        patch.object(prueba, '_revisar_carga', return_value=('Sacos parados en bloque.', None)) as carga:
+                        patch.object(prueba, '_revisar_carga', return_value=('Sacos parados en bloque.', None, 2)) as carga:
                     fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), local,
                         ('recoleccion', 'retiro_escombros'), ('t/sol', 't/luna', 't/apoyo'))
                 self.assertEqual(sorted(fuentes), esperado)
@@ -1701,6 +1701,22 @@ class ApiModos(unittest.TestCase):
                     self.assertEqual(salida['verificacion_escombros']['bolsas_fuentes'],
                                      sum(type(cuenta) is int for cuenta in (dirigida, final)))
 
+    def test_recuento_de_carga_solo_reduce_el_minimo_si_distingue_dos_grupos(self):
+        import prueba_completo as prueba
+
+        cuatro = prueba._recuento((4, False), (4, False))
+        tres = {'bolsas_minimo': 3, 'bolsas_recuento_completo': False, 'bolsas_fuentes': 1}
+        for grupos, cantidad, esperado in (
+            ('pila_principal', 3, tres), ('comunes_principales', 3, tres), ('dos_grupos', 3, tres),
+            ('solo_pila', 3, cuatro), ('indeterminado', 3, cuatro), (None, 3, cuatro),
+            ('pila_principal', 4, cuatro), ('pila_principal', 5, cuatro),
+            ('pila_principal', None, cuatro), ('pila_principal', 0, cuatro),
+            ('pila_principal', True, cuatro), ('pila_principal', '3', cuatro),
+        ):
+            with self.subTest(grupos=grupos, cantidad=cantidad):
+                self.assertEqual(prueba._recuento_pila(cuatro, grupos, cantidad), esperado)
+        self.assertIsNone(prueba._recuento_pila(None, 'pila_principal', 3))
+
     def test_prueba_revisa_bolsas_con_direccion_sin_duplicar_el_retiro(self):
         clave = 'retiro_escombros'
         original = io.BytesIO()
@@ -1728,7 +1744,8 @@ class ApiModos(unittest.TestCase):
                 if etapa == 'prueba_alcance':
                     return json.dumps({'ubicacion': 'publica', 'presentacion': 'sacos_portables_o_suelto',
                                        'material': 'tapado_o_ambiguo', 'residuos_comunes_aparte': 'no',
-                                       'evidencia': 'Bolsas cerradas en fila.', 'bolsas_visibles': 3,
+                                       'evidencia': 'Bolsas cerradas en fila.',
+                                       'bolsas_visibles': 4 if grupos == 'pila_principal' else 3,
                                        'bolsas_adicionales_posibles': True})
                 if etapa == 'prueba_carga':
                     self.assertEqual([v['type'] for v in mensajes[1]['content']], ['image_url'])
@@ -1785,6 +1802,9 @@ class ApiModos(unittest.TestCase):
                 self.assertIsNone(next(p['bolsas'] for p in salida['problemas'] if p['key'] == clave))
                 if pila:
                     self.assertEqual(salida['verificacion_escombros']['bolsas_minimo'], 3)
+                    self.assertFalse(salida['verificacion_escombros']['bolsas_recuento_completo'])
+                    self.assertEqual(salida['verificacion_escombros']['bolsas_fuentes'],
+                                     1 if grupos == 'pila_principal' else 2)
 
     def test_prueba_separa_recuento_de_alcance_y_servicio(self):
         clave = 'retiro_escombros'
