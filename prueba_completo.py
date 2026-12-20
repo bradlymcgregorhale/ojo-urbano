@@ -18,6 +18,7 @@ GRUPOS = {
 }
 TEXTOS = {etapa: cargar_prompt(f'prueba/{etapa}')
           for etapa in ('inicio', 'decision', 'alcance', *GRUPOS)}
+_PUESTO_MOVIL = cargar_prompt('prueba/marcianos')
 CRITERIOS = dict(linea.split(': ', 1)
                  for linea in cargar_prompt('prueba/criterios').splitlines())
 ESTADOS_LECTURA = ('confirmadas', 'dudosas')
@@ -210,6 +211,8 @@ def _leer(modelo, texto, vistas, etapa, permitidas=None, esfuerzo='low', *, cont
         schema = _ALCANCE if permitidas is None else {
             'retiros': _LECTURA_CON_RECUENTO, 'decision': _LECTURA_FINAL, 'volquete': _LECTURA_VOLQUETE,
         }.get(etapa, _LECTURA)
+        if etapa in ('inicio', 'decision') and permitidas and 'manteros' in permitidas:
+            texto += '\n' + _PUESTO_MOVIL
         if contar_alcance:
             schema = _ALCANCE_CON_RECUENTO
             texto += '\n' + RECUENTO_ALCANCE
@@ -442,7 +445,7 @@ def _hay_vidrios_descartados(modelo, vistas):
 def _venta_en_la_calle(modelo, vistas):
     decisiones = ('venta_en_via_publica', 'comercio_establecido', 'sin_respaldo')
     esquema = _objeto({'producto_y_ubicacion': _TEXTO, 'decision': {'type': 'string', 'enum': list(decisiones)}})
-    mensajes = [{'role': 'system', 'content': cargar_prompt('prueba/venta')},
+    mensajes = [{'role': 'system', 'content': cargar_prompt('prueba/venta') + '\n' + _PUESTO_MOVIL},
                 {'role': 'user', 'content': vistas}]
     try:
         valor = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=480, intentos=1,

@@ -11,6 +11,7 @@ mirar las bolsas está en [segundas_miradas/escombros.txt](segundas_miradas/esco
 | `primera_pasada/*.txt` | Mensaje `user` que acompaña la foto, con el contexto vecinal y las prestaciones candidatas cuando corresponde. |
 | `segundas_miradas/*.txt` | Auditorías de escombros, presencia, subtipo, base, postes, daño, volcado, desborde y voluminosos. |
 | `dirigidos/*.txt` | Lectura de patente, pregunta abierta, búsqueda de un objeto concreto y alcance del retiro de escombros. |
+| `prueba/marcianos.txt` | En Completo (prueba), la primera lectura, la decisión y la consulta de venta distinguen una conservadora preparada para despachar helados de un carro de compras o de traslado. La regla de `prueba/pedidos.txt` evalúa por separado la compatibilidad con el mensaje. |
 | `prueba/carga.txt` y `prueba/grupos_carga.txt` | La lectura de carga revisa la postura, el llenado, la forma, el polvo y el material visible en las bolsas. Si ya figura recolección, Completo (prueba) sin reservas también compara la pila con los residuos que están aparte. |
 | `arbitro/*.txt` | Sistema del árbitro y bloques del mensaje de usuario para resolver disputas y redactar la descripción. |
 | `contexto/*.txt` | Clasificación del reclamo escrito cuando la foto no corresponde. |

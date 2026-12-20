@@ -1988,6 +1988,35 @@ class ApiModos(unittest.TestCase):
                 self.assertEqual(set(fuentes), esperado)
                 self.assertEqual(leer.call_count, 3)
 
+    def test_marcianos_conservadora_atendida_y_carrito_de_compras(self):
+        for puesto in (True, False):
+            etapas = []
+
+            def leer(modelo, mensajes, **opciones):
+                etapa = opciones['etapa']
+                etapas.append(etapa)
+                reglas = mensajes[0]['content']
+                if etapa in ('prueba_inicio', 'prueba_decision'):
+                    self.assertIn('conservadora', reglas)
+                    self.assertIn('carro de compras', reglas)
+                lectura = {'confirmadas': [], 'dudosas': []}
+                if etapa == 'prueba_decision':
+                    self.assertIn('venta de marcianos', reglas)
+                    if puesto:
+                        lectura['confirmadas'].append({'key': 'manteros',
+                            'evidencia': 'Conservadora con muestras de colores sobre carrito atendido en la vereda.'})
+                    lectura['pedidos'] = [{'key': 'manteros', 'respaldo': 'compatible' if puesto else 'neutral'}]
+                return json.dumps(lectura)
+
+            with self.subTest(puesto=puesto), patch.object(self.S, 'CACHE_MAX', 0), patch.object(V, '_llamar', side_effect=leer):
+                r = self.cliente.post('/clasificar', files={'file': ('foto.jpg', self.foto, 'image/jpeg')},
+                                      data={'modo': 'prueba', 'contexto': 'Mantero de marcianos'})
+                self.assertEqual(r.status_code, 200)
+                salida = r.json()
+                self.assertEqual(salida['solicitudes_sugeridas']['servicios'], ['manteros'] if puesto else [])
+                self.assertEqual(salida['foto_valida_estado'], 'corresponde' if puesto else 'sin_opinion')
+                self.assertCountEqual(etapas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision'])
+
     def test_prueba_la_vidriera_no_respalda_el_pedido_de_venta_ambulante(self):
         interior = 'Muestras alineadas en la vidriera del local.'
         exterior = 'Puesto de peras en la vereda frente a la vidriera.'
