@@ -1032,3 +1032,17 @@ digan rotura: falta acuerdo sobre si es otro objeto. La rotura independiente
 concordante se conserva junto con el registro. Conserva otros servicios, declaraciones vecinales y la
 traza anterior. La candidata sigue sin publicar: falta completar su comprobación visual y
 repetir el recorrido publicado con las fotos originales recuperadas.
+
+### Semáforos en Completo (prueba)
+
+En `/clasificar` con `modo=prueba`, la decisión visual puede incluir el objeto
+`semaforo` con `tipo`, `problema` y `evidencia`. La lectura corresponde al
+cabezal afectado. Si la foto no permite identificarlo, el tipo y el problema
+quedan como `indeterminado`. El objeto puede faltar si la imagen no muestra
+un semáforo relevante o si la lectura falló.
+
+Los tipos reconocidos son `vehicular`, `peatonal`, `bicisenda` y `escolar`.
+Los daños visibles son `girado_obstruido`, `caido_chocado`, `visera_rota`
+y `visera_faltante`. Una foto fija no alcanza para confirmar fallas eléctricas
+ni de sincronización. El campo es independiente de `problemas` y utiliza la
+misma llamada de decisión.

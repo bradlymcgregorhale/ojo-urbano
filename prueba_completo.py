@@ -117,7 +117,30 @@ _LECTURA_CON_RECUENTO = _objeto({
     'solo_bolsas_opacas': {'type': ['boolean', 'null']},
     'cartel_recoleccion_programada': {'type': ['string', 'null']},
 })
+_TIPOS_SEMAFORO = ['vehicular', 'peatonal', 'bicisenda', 'escolar', 'indeterminado']
+_DANIOS_SEMAFORO = ['girado_obstruido', 'caido_chocado', 'visera_rota', 'visera_faltante', 'indeterminado']
+_SEMAFORO = _objeto({
+    'tipo': {'type': 'string', 'enum': _TIPOS_SEMAFORO},
+    'problema': {'type': 'string', 'enum': _DANIOS_SEMAFORO},
+    'evidencia': _TEXTO,
+})
+_REGLAS_SEMAFORO = cargar_prompt('prueba/semaforo')
+
+
+def _semaforo(datos):
+    if not isinstance(datos, list) or len(datos) != 1 or not isinstance(datos[0], dict):
+        return None
+    lectura = datos[0]
+    tipo, problema, evidencia = (lectura.get(k) for k in ('tipo', 'problema', 'evidencia'))
+    if (tipo not in _TIPOS_SEMAFORO or problema not in _DANIOS_SEMAFORO
+            or not isinstance(evidencia, str) or not evidencia.strip()):
+        return None
+    return {'tipo': tipo, 'problema': problema if tipo != 'indeterminado' else 'indeterminado',
+            'evidencia': V._texto_limpio(evidencia, V.EVID_MAX)}
+
+
 _LECTURA_FINAL = _objeto({
+    'semaforo': {'type': 'array', 'items': _SEMAFORO},
     **_LECTURA_CON_RECUENTO['properties'],
     'objetos': {'type': 'array', 'items': _TEXTO},
     'objeto_cant': {'type': ['integer', 'null']},
@@ -197,7 +220,7 @@ def _leer(modelo, texto, vistas, etapa, permitidas=None, esfuerzo='low', *, cont
                       'material identificable o basura independiente, y null si no hay pila candidata.')
             texto += '\n' + RECUENTO + '\n' + RESIDUOS_BOLSON + '\n' + CARTEL_PROGRAMADA
         if etapa == 'decision':
-            texto += '\n' + OBJETOS
+            texto += '\n' + OBJETOS + '\n' + _REGLAS_SEMAFORO
             if contexto:
                 schema = _LECTURA_CON_PEDIDOS
                 texto += '\n' + _REGLAS_PEDIDOS
@@ -216,6 +239,8 @@ def _leer(modelo, texto, vistas, etapa, permitidas=None, esfuerzo='low', *, cont
         if permitidas is None:
             return _alcance(valor)
         lectura = _normalizar(valor, permitidas)
+        if etapa == 'decision' and (senal := _semaforo(valor.get('semaforo'))):
+            lectura['semaforo'] = senal
         if (etapa in ('retiros', 'decision')
                 and any('retiro_escombros' in lectura[k] for k in ('confirmadas', 'dudosas'))
                 and (recuento := _leer_recuento(valor)) is not None):
@@ -1084,6 +1109,8 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         modelo['cartel_recoleccion_programada'] = cartel
     if retiro_vidrios:
         modelo['objeto_tipo'] = 'vidrios'
+    if 'semaforo' in final:
+        modelo['semaforo'] = final['semaforo']
     if 'pedidos' in final:
         modelo['pedidos'] = final['pedidos']
     if (sol != luna and pedidos.get(ocupacion) == 'compatible' and ocupacion in dudas

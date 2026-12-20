@@ -614,6 +614,8 @@ def _procesar_prueba(img, local, perfil, verificar, contexto):
               'calidad_foto': _calidad_segura(img), 'detalle': {'modelo_local': local,
                   'verificacion': {'activa': lector is not None,
                                    'verificadores': [lector] if lector is not None else []}}}
+    if lector and lector.get('semaforo'):
+        salida['semaforo'] = lector['semaforo']
     if lector and lector.get('cartel_recoleccion_programada'):
         salida['recoleccion_programada'] = {'visible': True, 'evidencia': lector['cartel_recoleccion_programada']}
     recuento = lector.get('recuento_escombros') if lector else None

@@ -1061,6 +1061,32 @@ class ApiModos(unittest.TestCase):
         return self.cliente.post(ruta, files={'file': ('foto.jpg', self.foto, 'image/jpeg')},
                                  data={} if modo is None else {'modo': modo}, **kw)
 
+    def test_semaforo_en_decision_sin_consultas_extra(self):
+        senal = {'tipo': 'vehicular', 'problema': 'girado_obstruido',
+                 'evidencia': 'El módulo amarillo apunta hacia el costado.'}
+
+        def leer(modelo, mensajes, **opciones):
+            datos = {'confirmadas': [], 'dudosas': []}
+            if opciones['etapa'] == 'prueba_decision':
+                self.assertIn('semaforo', opciones['esquema']['required'])
+                datos['semaforo'] = [senal]
+                datos['pedidos'] = []
+            return json.dumps(datos)
+
+        for contexto in ('', 'Semáforo roto'):
+            with patch.object(V, '_llamar', side_effect=leer) as llamadas:
+                r = self.cliente.post('/clasificar', files={'file': ('foto.jpg', self.foto, 'image/jpeg')},
+                                      data={'modo': 'prueba', 'contexto': contexto})
+                self.assertEqual(r.json().get('semaforo'), senal, r.text[:400])
+                self.assertEqual(llamadas.call_count, 3)
+
+    def test_semaforo_dudoso_no_inventa_un_diagnostico(self):
+        from prueba_completo import _semaforo
+        duda = dict(tipo='indeterminado', problema='girado_obstruido', evidencia='Hay dos cabezales.')
+        for datos in ([], [duda, duda], [None], [dict(duda, problema='apagado')], [dict(duda, evidencia='')]):
+            self.assertIsNone(_semaforo(datos))
+        self.assertEqual(_semaforo([duda])['problema'], 'indeterminado')
+
     def test_salud_usa_la_lista_de_completo(self):
         r = self.cliente.get('/salud')
         self.assertEqual(r.status_code, 200)
