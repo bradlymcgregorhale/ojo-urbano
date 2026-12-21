@@ -22,22 +22,34 @@ _PUESTO_MOVIL = cargar_prompt('prueba/marcianos')
 CRITERIOS = dict(linea.split(': ', 1)
                  for linea in cargar_prompt('prueba/criterios').splitlines())
 ESTADOS_LECTURA = ('confirmadas', 'dudosas')
-RECUENTO = ('Si detectás una pila candidata de retiro_escombros, aunque el material quede en duda, '
-            'contá las bolsas portables de esa pila una sola vez. '
-            'Identificá cada bolsa por su silueta, costura o boca. Incluí las parcialmente visibles '
-            'si se distinguen como unidades. Excluí bolsones de izado y residuos aparte. Usá 0 si '
-            'sólo hay material suelto, null si no podés contar. Marcá bolsas_adicionales_posibles '
-            'si el solapamiento o el encuadre podría ocultar otras. Sin pila candidata, devolvé ambos campos null.')
+UNIDADES = (
+    'Para contar sacos empezá por abajo en la foto entera. Localizá las bases apoyadas en el piso '
+    'y seguí los laterales de cada cuerpo abultado hacia arriba. Verificá en los acercamientos. '
+    'Si sólo hay una base y un cuerpo continuo, las solapas de arriba forman un único saco, '
+    'aunque detrás del borde delantero asome otra cara con letras de otro color, otra costura '
+    'o una bolsa interior. En ese caso el recuento es completo y vale 1. '
+    'Para contar otro saco parcialmente tapado exigí un segundo cuerpo con volumen propio '
+    'por debajo del cuello o una base separada. Una punta de tela o una boca sola no alcanzan. '
+    'Si se ve todo el cuerpo y sólo sobresale tela detrás del cuello, no hay indicios de otra bolsa oculta. ')
+BASES = (
+    'En bases_sacos describí primero en pocas palabras dónde toca el suelo cada saco. Para un saco '
+    'sin base visible indicá qué volumen independiente se ve por debajo de la boca. Si sólo asoma '
+    'tela, excluila del recuento y marcá bolsas_adicionales_posibles=false. Sin sacos usá null. ')
+RECUENTO = UNIDADES + BASES + (
+    'Si detectás una pila candidata de retiro_escombros, aunque el material quede en duda, '
+    'contá las bolsas portables de esa pila una sola vez. Excluí bolsones de izado y residuos aparte. '
+    'Usá 0 si sólo hay material suelto, null si no podés contar. Marcá bolsas_adicionales_posibles '
+    'si el solapamiento o el encuadre podría ocultar otras. Sin pila candidata, devolvé ambos campos null.')
 CARTEL_PROGRAMADA = ('En cartel_recoleccion_programada transcribí el texto de un cartel o etiqueta municipal que diga '
                      '"Recolección Programada", con dónde está, por ejemplo sobre una bolsa o una pila. Suele ser '
                      'una etiqueta amarilla con el logo de la Ciudad. Tiene que leerse esa frase en la foto; no la '
                      'deduzcas por el color ni por la forma. Si no ves ese cartel, devolvé null.')
 _CARTEL_LEIDO = re.compile(r'recolecci[oó]n\s+programada', re.I)
-RECUENTO_ALCANCE = (
+RECUENTO_ALCANCE = UNIDADES + BASES + (
     'En sacos_portables_o_suelto, contá sólo las bolsas portables de esa pila, incluidas las parcialmente visibles '
     'que se distingan como unidades. Excluí bolsones y residuos aparte. Usá bolsas_visibles=0 y '
-    'bolsas_adicionales_posibles=false para material suelto. Marcá bolsas_adicionales_posibles si podrían quedar '
-    'bolsas ocultas. Si no podés contar o es otra presentación, devolvé ambos campos null.')
+    'bolsas_adicionales_posibles=false para material suelto. Si no podés contar o es otra presentación, '
+    'devolvé ambos campos null.')
 RESIDUOS_BOLSON = ('Marcá solo_residuos_del_bolson como true si los residuos están dentro de un bolsón de izado '
                   'y afuera sólo hay restos aislados o nada. Un volante aislado no justifica recolección. '
                   'Usá false si ves residuos comunes descartados aparte y null si no hay bolsón o no lo podés distinguir.')
@@ -109,11 +121,12 @@ _LECTURA_VOLQUETE = _esquema_lectura({'type': 'string', 'enum': [_VOLQUETE]})
 _REGLA_VOLQUETE = (cargar_prompt('rubrica/categorias/volquete_mal_dispuesto')
                    + '\nEvaluá únicamente ese servicio. Si sólo hay un contenedor municipal o si el '
                      'volquete está bien ubicado y sin desbordar, devolvé las dos listas vacías.')
-_CAMPOS_RECUENTO = {'bolsas_visibles': {'type': ['integer', 'null']},
+_CAMPOS_RECUENTO = {'bases_sacos': {'type': ['string', 'null']},
+                    'bolsas_visibles': {'type': ['integer', 'null']},
                   'bolsas_adicionales_posibles': {'type': ['boolean', 'null']}}
 _LECTURA_CON_RECUENTO = _objeto({
-    **_LECTURA['properties'],
     **_CAMPOS_RECUENTO,
+    **_LECTURA['properties'],
     'solo_residuos_del_bolson': {'type': ['boolean', 'null']},
     'solo_bolsas_opacas': {'type': ['boolean', 'null']},
     'cartel_recoleccion_programada': {'type': ['string', 'null']},
@@ -156,7 +169,7 @@ _LECTURA_CON_PEDIDOS = _objeto({
 _REGLAS_PEDIDOS = cargar_prompt('prueba/pedidos')
 _ALCANCE = _objeto({**{k: {'type': 'string', 'enum': list(v)}
                       for k, v in ESTADOS_ALCANCE.items()}, 'evidencia': _TEXTO})
-_ALCANCE_CON_RECUENTO = _objeto({**_ALCANCE['properties'], **_CAMPOS_RECUENTO})
+_ALCANCE_CON_RECUENTO = _objeto({**_CAMPOS_RECUENTO, **_ALCANCE['properties']})
 
 
 def _normalizar(valor, permitidas):
@@ -245,7 +258,7 @@ def _leer(modelo, texto, vistas, etapa, permitidas=None, esfuerzo='low', *, cont
         if etapa == 'decision' and (senal := _semaforo(valor.get('semaforo'))):
             lectura['semaforo'] = senal
         if (etapa in ('retiros', 'decision')
-                and any('retiro_escombros' in lectura[k] for k in ('confirmadas', 'dudosas'))
+                and (valor.get('bases_sacos') or any('retiro_escombros' in lectura[k] for k in ('confirmadas', 'dudosas')))
                 and (recuento := _leer_recuento(valor)) is not None):
             lectura['recuento'] = recuento
         if etapa == 'decision' and 'retiro_muebles' in lectura['confirmadas']:
@@ -479,15 +492,20 @@ def _carga_compacta(valor):
 
 def _carga_de_obra(modelo, vistas, *, exigir_pila=False):
     """Evidencia si la carga de las bolsas se comporta como material de obra, aunque no se vea."""
-    evidencia, _, _ = _revisar_carga(modelo, vistas, exigir_pila=exigir_pila)
+    evidencia, _, _, _ = _revisar_carga(modelo, vistas, exigir_pila=exigir_pila)
     return evidencia
 
 
-def _revisar_carga(modelo, vistas, *, exigir_pila, comparar=False):
+def _revisar_carga(modelo, vistas, *, exigir_pila, comparar=False, contar=False):
     esquema = _objeto({'hay_bolsas_cerradas': {'type': 'boolean'}, 'cantidad': {'type': 'integer'},
                        **{k: {'type': 'string', 'enum': list(v)} for k, v in ESTADOS_CARGA.items()},
                        'polvo_de_obra': {'type': 'boolean'}, 'evidencia': _TEXTO})
-    texto = cargar_prompt('prueba/carga')
+    texto = cargar_prompt('prueba/carga') + '\n' + UNIDADES
+    if contar:
+        esquema = _objeto({**_CAMPOS_RECUENTO, **esquema['properties']})
+        texto += BASES + (
+            'En bolsas_visibles contá sólo los sacos portables de esa pila. Marcá bolsas_adicionales_posibles '
+            'si hay indicios de otras tapadas. Si se ve una sola base con su saco entero, indicá false.')
     if comparar:
         esquema['properties']['grupos'] = {'type': 'string', 'enum': list(GRUPOS_CARGA)}
         esquema['required'].append('grupos')
@@ -513,14 +531,17 @@ def _revisar_carga(modelo, vistas, *, exigir_pila, comparar=False):
                 and valor['lugar'] == ESTADOS_CARGA['lugar'][0]
                 # Una bolsa traslúcida deja ver lo que lleva. Sin material a la vista no alcanza.
                 and (valor['tipo_bolsa'] in BOLSAS_OPACAS or valor['contenido_visible'] == 'obra')):
+            voto = _leer_recuento(valor) if contar else None
+            if voto and voto[0] != valor.get('cantidad'):
+                voto = None
             grupos = valor.get('grupos') if comparar else None
             return (V._texto_limpio(evidencia, V.EVID_MAX),
-                    grupos if grupos in GRUPOS_CARGA else None, valor.get('cantidad'))
+                    grupos if grupos in GRUPOS_CARGA else None, valor.get('cantidad'), voto)
     except modos.ConsultaSinSaldo:
         pass
     except (AttributeError, TypeError, ValueError, OSError):
         modos.fallo('prueba_carga')
-    return None, None, None
+    return None, None, None, None
 
 
 def _detalle_cordon(img, modelo, voluminoso_sin_corroborar=''):
@@ -641,6 +662,16 @@ def _recuento(*lecturas):
     if minimo == 0 and not exacto:
         return None
     return {'bolsas_minimo': minimo, 'bolsas_recuento_completo': exacto, 'bolsas_fuentes': len(votos)}
+
+
+def _corroborar_recuento(recuento, independientes, carga):
+    # La lectura de carga desempata sólo con dos recuentos completos independientes.
+    if recuento and recuento['bolsas_recuento_completo']:
+        return recuento
+    for voto in independientes:
+        if voto == carga and carga[0] > 0 and carga[1] is False:
+            return _recuento(voto, carga)
+    return recuento
 
 
 def _recuento_pila(recuento, grupos, cantidad):
@@ -956,11 +987,12 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         dudas[reparacion] = 'La boca de carga tiene un rebaje de fábrica. Falta distinguir una rotura.'
     conteos_previos = retiros.get('recuento'), final.get('recuento')
     recuento = _recuento(*conteos_previos)
+    conteos_alcance = ()
     pila_corroborada = False
     carga_incompatible = False
     if ('retiro_escombros' not in fuentes and indicios_escombros
             and modos.caben_apoyos('prueba_alcance', 'prueba_alcance')):
-        falta_conteo = None in conteos_previos
+        falta_conteo = not recuento or not recuento['bolsas_recuento_completo']
         pregunta = TEXTOS['alcance']
         evidencia_poda = V._norm_texto(confirmadas.get('retiro_poda', ''))
         if re.search(r'\b(?:tocon(?:es)?|raiz|raices)\b', evidencia_poda):
@@ -1026,12 +1058,21 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         vista_carga = foto
         if comparar and max(img.size) > V.LADO_MAX:
             vista_carga = [{'type': 'image_url', 'image_url': {'url': V._imagen_data_url(img, lado=1600)}}]
-        carga, grupos, cantidad = _revisar_carga(
-            sol, vista_carga, exigir_pila=not (pila_corroborada or sin_contenido), comparar=comparar)
+        # El lector de retiros y el primero de alcance son el mismo modelo.
+        # El de carga también hizo la decisión final. Nunca dupliques su voto.
+        dirigido, apoyo_pila = conteos_alcance or (None, None)
+        independientes = (dirigido or retiros.get('recuento'), apoyo_pila)
+        contar = bool(not comparar and sol not in (luna, apoyo) and any(independientes)
+                      and not (recuento and recuento['bolsas_recuento_completo']))
+        carga, grupos, cantidad, voto_carga = _revisar_carga(
+            sol, vista_carga, exigir_pila=not (pila_corroborada or sin_contenido),
+            comparar=comparar, contar=contar)
         if carga:
             fuentes[escombros] = [sol]
             confirmadas[escombros] = carga
             recuento = _recuento_pila(recuento, grupos, cantidad)
+            if voto_carga:
+                recuento = _corroborar_recuento(recuento, independientes, voto_carga)
             for k in sin_contenido:
                 del dudas[k]
             # Las mismas bolsas y algunos restos sueltos no justifican otro retiro.

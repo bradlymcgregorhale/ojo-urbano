@@ -673,7 +673,7 @@ class Configuracion(unittest.TestCase):
 
             with (self.subTest(texto=texto, pedido=pedido, aparte=aparte), M.usar(perfil),
                   patch.object(prueba, '_leer', side_effect=leer),
-                  patch.object(prueba, '_revisar_carga', return_value=('Aristas y polvo de obra.', None, None)) as carga):
+                  patch.object(prueba, '_revisar_carga', return_value=('Aristas y polvo de obra.', None, None, None)) as carga):
                 fuentes, _, lector = prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'],
                                                        perfil.verificadores, contexto='Av. del Parque 123')
                 self.assertEqual(set(fuentes), esperado)
@@ -755,11 +755,11 @@ class Configuracion(unittest.TestCase):
                     dudosas = {'recoleccion': motivo} if etapa == 'decision' else {}
                     return {'confirmadas': {}, 'dudosas': dudosas}
 
-                def carga(modelo, vistas, *, exigir_pila, comparar):
+                def carga(modelo, vistas, *, exigir_pila, comparar, contar):
                     self.assertFalse(exigir_pila)
                     self.assertFalse(comparar)
                     etapas.append(modelo)
-                    return 'Dos bolsas paradas en bloque, con cuello sobrante.', None, 2
+                    return 'Dos bolsas paradas en bloque, con cuello sobrante.', None, 2, None
 
                 with patch.object(prueba, '_leer', side_effect=leer), patch.object(prueba, '_revisar_carga', side_effect=carga):
                     fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), {},
@@ -787,7 +787,7 @@ class Configuracion(unittest.TestCase):
                     return {'confirmadas': confirmadas, 'dudosas': {}}
 
                 with patch.object(prueba, '_leer', side_effect=leer), \
-                        patch.object(prueba, '_revisar_carga', return_value=('Sacos parados en bloque.', None, 2)) as carga:
+                        patch.object(prueba, '_revisar_carga', return_value=('Sacos parados en bloque.', None, 2, None)) as carga:
                     fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), local,
                         ('recoleccion', 'retiro_escombros'), ('t/sol', 't/luna', 't/apoyo'))
                 self.assertEqual(sorted(fuentes), esperado)
@@ -1726,6 +1726,19 @@ class ApiModos(unittest.TestCase):
                     self.assertIs(salida['verificacion_escombros']['bolsas_recuento_completo'], exacto)
                     self.assertEqual(salida['verificacion_escombros']['bolsas_fuentes'],
                                      sum(type(cuenta) is int for cuenta in (dirigida, final)))
+
+    def test_carga_confirma_un_saco_solo_con_otra_lectura_completa(self):
+        import prueba_completo as prueba
+
+        uno = (1, False)
+        parcial = prueba._recuento(uno, (2, True))
+        confirmar = prueba._corroborar_recuento
+        self.assertEqual(confirmar(parcial, (uno, (2, True)), uno), prueba._recuento(uno, uno))
+        self.assertEqual(confirmar(parcial, (uno, None), uno), prueba._recuento(uno, uno))
+        self.assertEqual(confirmar(parcial, (uno, (2, True)), (1, True)), parcial)
+        self.assertEqual(confirmar(parcial, ((1, True), None), uno), parcial)
+        dos = prueba._recuento((2, False), (2, False))
+        self.assertEqual(confirmar(dos, (uno, None), uno), dos)
 
     def test_recuento_de_carga_solo_reduce_el_minimo_si_distingue_dos_grupos(self):
         import prueba_completo as prueba
