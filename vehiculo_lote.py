@@ -221,7 +221,9 @@ def agrupar(marcas, lecturas):
     for v in vehiculos:
         propios = [g for grupos in lecturas for g in grupos if g["marcas"] & v["marcas"]]
         votos = [any(g["reportado"] for g in grupos if g["marcas"] & v["marcas"]) for grupos in lecturas]
-        v["reportado"] = not votos or sum(votos) * 2 >= len(votos)
+        # Sin lectores no se sabe cuál denuncia el vecino. En empate va, pero dudoso.
+        v["reportado"] = bool(votos) and sum(votos) * 2 >= len(votos)
+        v["dudoso"] |= len(votos) < 2 or not all(votos)
         conteo = {}
         for grupos in lecturas:
             for i in {i for g in grupos if g["marcas"] & v["marcas"] for i in g["infracciones"]}:

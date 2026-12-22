@@ -2911,11 +2911,18 @@ _c, _ = pedir("/vehiculo/lote/", *_multipart_lote(*((f"foto_{i}", _VA) for i in 
 check("/vehiculo/lote rechaza más fotos que el máximo", _c == 422 and len(_lotes) == 1, f"HTTP {_c}")
 _c, _ = pedir("/vehiculo/lote/", *_multipart_lote(contexto="sin fotos"))
 check("/vehiculo/lote sin fotos es 422", _c == 422, f"HTTP {_c}")
-_c, _r = pedir("/vehiculo/sello/", *_multipart_lote(("foto_1", _VA), ("foto_2", _VB), texto="Montevideo 690, CABA\n20/12/2026 16:12 hs"))
+_c, _r = pedir("/vehiculo/sello/", *_multipart_lote(("foto_1", _VA), ("foto_2", _VB), texto="Calle Ejemplo 123, CABA\n01/02/2026 10:30 hs"))
 check("/vehiculo/sello devuelve una imagen por foto y no consulta modelos",
       _c == 200 and len(_r["imagenes"]) == 2 and len(_lotes) == 1, f"HTTP {_c}")
 _c, _ = pedir("/vehiculo/sello/", *_multipart_lote(("foto_1", _VA), texto=" "))
 check("/vehiculo/sello sin texto es 422", _c == 422, f"HTTP {_c}")
+S._pedidos.clear()
+S.RATE_LIMITE = 1
+_cs = [pedir("/vehiculo/sello/", *_multipart_lote(("foto_1", _VA), texto="Calle Ejemplo 123"))[0] for _ in range(3)]
+check("el sello no gasta la cuota de análisis",
+      _cs == [200] * 3 and S._permitir("127.0.0.1")[0] and not S._permitir("127.0.0.1")[0], str(_cs))
+S._pedidos.clear()
+S.RATE_LIMITE = 10000
 vehiculo_lote.disponible, vehiculo_lote.analizar = _prev_lote
 
 _c, _r = pedir("/vehiculo/", *_multipart_vehiculo(_VA, _VB, contexto="chapas distintas"))

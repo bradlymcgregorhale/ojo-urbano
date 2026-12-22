@@ -388,7 +388,7 @@ def _purgar_pedidos(ahora):
         del _pedidos[ip]
 
 
-def _permitir(ip):
+def _permitir(ip, tope=None):
     """Ventana deslizante por IP. Devuelve (permitido, espera_en_segundos).
 
     Cuando NO alcanza, la espera es cuánto falta para que el pedido más viejo
@@ -396,7 +396,8 @@ def _permitir(ip):
     viaja como Retry-After. Sin ese dato el cliente solo puede adivinar, y
     reintentar a ciegas contra un 429 es justo lo que satura el servicio.
     """
-    if RATE_LIMITE <= 0:
+    tope = RATE_LIMITE if tope is None else tope
+    if tope <= 0:
         return True, 0
     ahora = time.monotonic()
     if len(_pedidos) > 1024:
@@ -404,7 +405,7 @@ def _permitir(ip):
     cola = _pedidos[ip]
     while cola and ahora - cola[0] > RATE_VENTANA:
         cola.popleft()
-    if len(cola) >= RATE_LIMITE:
+    if len(cola) >= tope:
         return False, max(1, math.ceil(RATE_VENTANA - (ahora - cola[0])))
     cola.append(ahora)
     return True, 0
@@ -1344,7 +1345,10 @@ async def guardias(request, call_next):
                 {"detail": ("cada foto" if es_comparar else "la foto")
                  + f" supera el límite de {MAX_BYTES // (1024 * 1024)} MB"},
                 status_code=413)
-        permitido, espera = _permitir(_ip_cliente(request))
+        ip = _ip_cliente(request)
+        # El sello no consulta modelos: tiene su propia cuota y no gasta la de análisis.
+        permitido, espera = (_permitir("sello " + ip, RATE_LIMITE * 10)
+                             if ruta.endswith("/vehiculo/sello") else _permitir(ip))
         if not permitido:
             return JSONResponse(
                 {"detail": "demasiados pedidos; probá de nuevo más tarde"},
@@ -1817,6 +1821,9 @@ async def vehiculo_lote_fotos(request: Request, contexto: str = Form(""),
                          "vehiculos": vehiculos, **perfil.metadatos()})
 
 
+_sellos = asyncio.Semaphore(2)
+
+
 @app.post("/vehiculo/sello")
 @app.post("/vehiculo/sello/", include_in_schema=False)
 async def vehiculo_sello(request: Request, texto: str = Form(...)):
@@ -1830,7 +1837,9 @@ async def vehiculo_sello(request: Request, texto: str = Form(...)):
     def trabajo():
         return [vehiculo_lote.codificar(vehiculo_lote.sellar(i, lineas)) for i in map(_abrir_imagen, datos)]
 
-    return JSONResponse({"version": VERSION_API, "imagenes": await asyncio.to_thread(trabajo)})
+    async with _sellos:
+        imagenes = await asyncio.to_thread(trabajo)
+    return JSONResponse({"version": VERSION_API, "imagenes": imagenes})
 
 
 # ---- Trabajos asíncronos ---------------------------------------------------
