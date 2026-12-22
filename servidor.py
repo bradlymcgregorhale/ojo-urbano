@@ -54,6 +54,7 @@ import comparador
 import contexto_ocupacion
 import patentes
 import vehiculo
+import vehiculo_lote
 import modos_analisis as modos
 import prueba_completo
 from typing import Any
@@ -90,7 +91,7 @@ GRAV_MAX = 5
 # vecino pide algo aunque la foto no lo confirme"; el contexto del vecino no
 # se devuelve nunca; ?verificar=0 responde degradado en vez de publicar el
 # modelo local. Ver README, "Cambios de contrato".
-VERSION_API = "12"
+VERSION_API = "13"
 CONTENEDORES_ESPECIALISTA = bool(especialista_contenedores.MODELO) and (
     os.environ.get("CONTENEDORES_ESPECIALISTA", "0").lower() in ("1", "true", "si"))
 
@@ -461,6 +462,9 @@ def _cacheable(respuesta):
     verificadores caídos), esa foto queda devuelta sin verificar para siempre,
     incluso al día siguiente con cuota nueva.
     """
+    if respuesta.get("tipo") == "vehiculo_lote":
+        # Lleva las fotos de salida: son varios MB por respuesta.
+        return False
     if respuesta.get("tipo") == "comparacion":
         # /comparar: un veredicto que se apoyó en menos lecturas de las
         # previstas (lector o árbitro caídos) no se guarda.
@@ -1311,7 +1315,8 @@ async def guardias(request, call_next):
     mientras el router igual despacha /clasificar.
     """
     ruta = request.scope.get("path", "").rstrip("/")
-    es_comparar = ruta.endswith("/comparar") or ruta.endswith("/vehiculo")
+    es_lote = ruta.endswith("/vehiculo/lote") or ruta.endswith("/vehiculo/sello")
+    es_comparar = ruta.endswith("/comparar") or ruta.endswith("/vehiculo") or es_lote
     if request.method == "POST" and (ruta.endswith("/clasificar")
                                      or ruta.endswith("/trabajos") or es_comparar):
         if API_TOKEN and not hmac.compare_digest(
@@ -1331,6 +1336,9 @@ async def guardias(request, call_next):
         # /comparar lleva DOS fotos, cada una con el mismo techo que /clasificar;
         # el techo exacto por archivo lo aplica _leer_acotado.
         fotos = 2 if es_comparar else 1
+        if es_lote:
+            # El intermediario web acepta 32 MB por pedido en total.
+            fotos = 3
         if int(declarado) > fotos * MAX_BYTES + MARGEN_MULTIPART:
             return JSONResponse(
                 {"detail": ("cada foto" if es_comparar else "la foto")
@@ -1757,6 +1765,72 @@ async def vehiculo_fotos(request: Request, file: UploadFile = File(...),
         None, "", "1", huella, perfil,
         funcion=lambda: _vehiculo_sync(datos, contexto))
     return JSONResponse(_publica_vehiculo(respuesta, perfil))
+
+
+# ---- Lote de vehículos: una serie de fotos por vehículo ----
+async def _fotos_numeradas(request):
+    """foto_1, foto_2... Cada una con su nombre: el intermediario web rearma el
+    formulario por nombre de campo y de los repetidos deja uno solo."""
+    formulario = await request.form()
+    numeradas = sorted((int(k[5:]), v) for k, v in formulario.multi_items() if re.fullmatch(r"foto_[1-9]\d?", k))
+    if not 1 <= len(numeradas) <= vehiculo_lote.MAX_FOTOS or len({n for n, _ in numeradas}) != len(numeradas):
+        raise HTTPException(422, f"Mandá entre 1 y {vehiculo_lote.MAX_FOTOS} fotos: foto_1, foto_2 y así.")
+    if any(isinstance(v, str) for _, v in numeradas):
+        raise HTTPException(422, "Cada foto tiene que ser un archivo.")
+    return [await _leer_acotado(v) for _, v in numeradas]
+
+
+def _lote_sync(datos, contexto):
+    verificador.costo_reset()
+    verificador.tokens_reset()
+    imgs = [_abrir_imagen(d) for d in datos]
+    if not _hay_cuota():
+        raise _503(MOTIVO_CUOTA + "; la lectura de vehículos necesita lectores de visión", 3600)
+    r = {"tipo": "vehiculo_lote", **vehiculo_lote.analizar(imgs, contexto)}
+    r["costo_api"] = verificador.costo_total()
+    r.update(verificador.tokens_total())
+    return r
+
+
+@app.post("/vehiculo/lote")
+@app.post("/vehiculo/lote/", include_in_schema=False)
+async def vehiculo_lote_fotos(request: Request, contexto: str = Form(""),
+                              modo: Any = Form("alto", description="Modo de análisis: bajo, medio o alto.")):
+    """Todas las fotos de un reporte. Devuelve un juego por vehículo con patente,
+    con los demás vehículos y chapas desenfocados (JPEG en base64)."""
+    perfil = await _perfil_formulario(request)
+    datos = await _fotos_numeradas(request)
+    contexto = (contexto or "").strip()[:300]
+    if not verificador.disponible() or not vehiculo_lote.disponible():
+        raise _503("la separación de vehículos no está disponible", 30)
+    huella = hashlib.sha256(b"lote\0" + b"\0".join(datos) + contexto.encode()).hexdigest()
+    if _saturado():
+        raise _503("el servidor está degradado; reintentá más tarde", 30)
+    if await _esperar_cupo(huella) == "cache":
+        raise _503("el servidor está ocupado; reintentá en un momento")
+    if _saturado():
+        _cupos.release()
+        raise _503("el servidor está degradado; reintentá más tarde", 30)
+    r = await _correr_con_cupo(None, "", "1", huella, perfil, funcion=lambda: _lote_sync(datos, contexto))
+    vehiculos = [dict(v, motivo=_sanear_motivo(v.get("motivo")) or None) for v in r["vehiculos"]]
+    return JSONResponse({"version": VERSION_API, **{k: v for k, v in r.items() if k != "tipo"},
+                         "vehiculos": vehiculos, **perfil.metadatos()})
+
+
+@app.post("/vehiculo/sello")
+@app.post("/vehiculo/sello/", include_in_schema=False)
+async def vehiculo_sello(request: Request, texto: str = Form(...)):
+    """Agrega debajo de cada foto una franja con el texto (dirección, fecha y hora).
+    No consulta modelos."""
+    lineas = [l.strip() for l in (texto or "").splitlines() if l.strip()][:3]
+    if not lineas:
+        raise HTTPException(422, "Falta el texto del sello.")
+    datos = await _fotos_numeradas(request)
+
+    def trabajo():
+        return [vehiculo_lote.codificar(vehiculo_lote.sellar(i, lineas)) for i in map(_abrir_imagen, datos)]
+
+    return JSONResponse({"version": VERSION_API, "imagenes": await asyncio.to_thread(trabajo)})
 
 
 # ---- Trabajos asíncronos ---------------------------------------------------

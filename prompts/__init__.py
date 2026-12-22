@@ -79,6 +79,7 @@ _PROMPT_PATENTE = cargar_prompt('dirigidos/patente')
 # Lectura de chapas por recorte (#215) y veredicto de escena de vehículo (#216).
 _PROMPT_LEER_CHAPA = cargar_prompt('vehiculo/leer_chapa')
 _PROMPT_ESCENA_VEHICULO = cargar_prompt('vehiculo/escena')
+_PROMPT_LOTE_VEHICULOS = cargar_prompt('vehiculo/lote')
 
 _PROMPT_COMPARAR = cargar_prompt('dirigidos/comparar')
 _ARBITRO_COMPARAR = cargar_prompt('arbitro/comparar')

@@ -579,6 +579,7 @@ Un valor `null` o un estado indeterminado no significa ausencia. Las evaluacione
 
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
+| 13 | 2026-12-22 | Endpoints nuevos `POST /vehiculo/lote` (`foto_1` a `foto_8` y `contexto`: un juego de fotos por vehículo, con los demás desenfocados) y `POST /vehiculo/sello` (`foto_1` a `foto_8` y `texto`: franja con dirección, fecha y hora). |
 | 12 | 2026-11-26 | Todas las salidas de voluminosos descartados usan `retiro_muebles`. Se retiran la clave anterior y su campo `elemento` de los análisis nuevos (#344). |
 | 10 | 2026-10-16 | Endpoint nuevo `POST /comparar` (`file_a`, `file_b`): `misma` (`si`, `no`, `duda`) y `motivo`, con las lecturas en `modelos` y `arbitro`. |
 | 11 | 2026-11-01 | Endpoint nuevo `POST /vehiculo` (`file`, `file_b` opcional, `contexto`): chapas por foto con `patente`, `legible`, `motivo` y lecturas, `patente` del conjunto y `escena` por consenso (#215, #216). |
@@ -588,6 +589,22 @@ Un valor `null` o un estado indeterminado no significa ausencia. Las evaluacione
 | 6 | 2026-10-16 | `problemas[].bolsas` en `retiro_escombros` confirmado: cantidad de bolsas de escombros (1 a 15 o `null`). |
 | 5 | 2026-10-16 | `contexto` acepta hasta 2000 caracteres en `/clasificar` y `/trabajos` (antes 500). El exceso se recorta. |
 | 4 | 2026-08-06 | El voto del modelo local no se publica: `fuentes` es un conteo y las detecciones sostenidas solo por el clasificador local se filtran. |
+
+## Varios vehículos en las mismas fotos
+
+### `POST /vehiculo/lote`
+
+Recibe `multipart/form-data` con `foto_1` a `foto_8`, `contexto` y `modo`. Cada foto lleva su propio nombre de campo. Separa cada vehículo por su silueta, lee las chapas y le pide a dos lectores que miren todas las fotos juntas, con los vehículos numerados, para decir cuáles son el mismo. Los lectores salen de `LECTORES_LOTE`; sin esa variable son los dos primeros de `VERIFICADORES`.
+
+Devuelve `vehiculos`: uno por patente corroborada y uno, con `patente: null`, por cada vehículo denunciado cuya chapa nadie pudo leer. Cada uno trae `patente`, `tipo`, `color`, `reportado`, `infracciones`, `contenedor`, `personas_visibles`, `conductor_adentro` y `fotos`. Cada foto trae `foto` (índice del envío), `imagen` (JPEG en base64, con los demás vehículos y chapas desenfocados), `chapa_visible` y `recorte_chapa`. `dudoso` avisa que una foto se atribuyó con un solo lector.
+
+`cordon_amarillo` sigue el artículo 2.4.4.1 del Código de Tránsito y Transporte de la Ciudad: el cordón amarillo prohíbe estacionar las 24 horas, y el 7.1.21 aplica las mismas normas a las motos. `contenedor` estima la distancia al contenedor de residuos. La Ciudad recomienda dejar un metro por delante y por detrás; es una recomendación y no una infracción, por eso va en un campo aparte.
+
+La respuesta no se guarda en caché. El separador es Mask R-CNN de torchvision en CPU: descarga unos 170 MB la primera vez y usa unos 500 MB de memoria mientras trabaja.
+
+### `POST /vehiculo/sello`
+
+Recibe `foto_1` a `foto_8` y `texto` (hasta tres líneas) y devuelve `imagenes`, cada una con una franja debajo. No consulta modelos ni tapa parte de la foto.
 
 ## Reglas de clasificación
 
@@ -789,7 +806,7 @@ curl -s -F "file=@atras.jpg" -F "file_b=@contexto.jpg" -F "contexto=moto sobre l
 
 ```json
 {
-  "version": "12",
+  "version": "13",
   "fotos": [
     { "chapas": [ { "caja": [1120, 610, 1302, 756], "ancho_px": 182, "confianza_deteccion": 0.88,
                     "lecturas": { "ocr_local": "A123BCD", "grok_4_3": "A123BCD", "gemini_3_8_flash": null },

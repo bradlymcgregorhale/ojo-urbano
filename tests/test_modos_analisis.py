@@ -1714,7 +1714,7 @@ class ApiModos(unittest.TestCase):
                             self.assertEqual(trabajo['estado'], 'listo', trabajo)
 
                         for resultado in (directo.json(), trabajo['resultado']):
-                            self.assertEqual(resultado['version'], '12')
+                            self.assertEqual(resultado['version'], '13')
                             self.assertEqual(resultado['modo_version'], perfil.version)
                             serializado = json.dumps(resultado)
                             self.assertNotIn(anterior, serializado)

@@ -2878,6 +2878,46 @@ def _fake_analizar_vehiculos_distintos(imgs):
 
 
 patentes.analizar = _fake_analizar_vehiculos_distintos
+import vehiculo_lote  # noqa: E402
+
+
+def _multipart_lote(*archivos, **campos):
+    b = "----ojo"
+    partes = []
+    for nombre, datos in archivos:
+        partes += [f'--{b}\r\nContent-Disposition: form-data; name="{nombre}"; filename="{nombre}.jpg"\r\n'
+                   f"Content-Type: image/jpeg\r\n\r\n".encode(), datos, b"\r\n"]
+    for k, v in campos.items():
+        partes.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    partes.append(f"--{b}--\r\n".encode())
+    return b"".join(partes), f"multipart/form-data; boundary={b}"
+
+
+_prev_lote = (vehiculo_lote.disponible, vehiculo_lote.analizar)
+_lotes = []
+
+
+def _fake_lote(imgs, contexto=""):
+    _lotes.append(([i.size for i in imgs], contexto))
+    return {"vehiculos": [{"patente": "A123BCD", "motivo": "moto <b>x</b>", "fotos": []}], "lecturas": 2, "fotos": []}
+
+
+vehiculo_lote.disponible, vehiculo_lote.analizar = (lambda: True), _fake_lote
+_c, _r = pedir("/vehiculo/lote/", *_multipart_lote(("foto_2", _VB), ("foto_10", _VA), ("foto_1", _VA), contexto="dos motos"))
+check("/vehiculo/lote recibe las fotos en orden y con su contexto",
+      _c == 200 and _lotes == [([(823, 623), (824, 624), (823, 623)], "dos motos")]
+      and _r["vehiculos"][0]["patente"] == "A123BCD" and _r["version"] == S.VERSION_API, f"HTTP {_c} {_lotes}")
+_c, _ = pedir("/vehiculo/lote/", *_multipart_lote(*((f"foto_{i}", _VA) for i in range(1, 10))))
+check("/vehiculo/lote rechaza más fotos que el máximo", _c == 422 and len(_lotes) == 1, f"HTTP {_c}")
+_c, _ = pedir("/vehiculo/lote/", *_multipart_lote(contexto="sin fotos"))
+check("/vehiculo/lote sin fotos es 422", _c == 422, f"HTTP {_c}")
+_c, _r = pedir("/vehiculo/sello/", *_multipart_lote(("foto_1", _VA), ("foto_2", _VB), texto="Montevideo 690, CABA\n20/12/2026 16:12 hs"))
+check("/vehiculo/sello devuelve una imagen por foto y no consulta modelos",
+      _c == 200 and len(_r["imagenes"]) == 2 and len(_lotes) == 1, f"HTTP {_c}")
+_c, _ = pedir("/vehiculo/sello/", *_multipart_lote(("foto_1", _VA), texto=" "))
+check("/vehiculo/sello sin texto es 422", _c == 422, f"HTTP {_c}")
+vehiculo_lote.disponible, vehiculo_lote.analizar = _prev_lote
+
 _c, _r = pedir("/vehiculo/", *_multipart_vehiculo(_VA, _VB, contexto="chapas distintas"))
 check("dos chapas confirmadas distintas dejan en duda la identidad común",
       _c == 200 and _r["escena"]["marca"] is None and _r["escena"]["modelo"] is None
