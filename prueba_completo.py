@@ -1049,14 +1049,19 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     sin_pedido = not contexto or ('pedidos' in final and pedidos.keys().isdisjoint(GRUPOS['retiros']))
     duda_sin_pedido = sin_contenido and (not contexto or _CALLE_Y_ALTURA.fullmatch(contexto.strip()))
     prioridad_carga = None
-    if (escombros in claves and escombros not in fuentes and not carga_incompatible and sin_pedido
-            and (pila_corroborada or bolsas_en_disputa or duda_sin_pedido) and True not in votos_bolson
+    # El vecino pidió escombros y la decisión los dejó en duda. Es el caso que más
+    # necesita la mirada de cerca, y la consulta de carga no recibe el texto vecinal.
+    pedido_en_duda = (bool(contexto) and escombros in dudas
+                      and pedidos.get(escombros) in ('neutral', 'compatible'))
+    if (escombros in claves and escombros not in fuentes and not carga_incompatible
+            and (pedido_en_duda or (sin_pedido and (pila_corroborada or bolsas_en_disputa or duda_sin_pedido)))
+            and True not in votos_bolson
             and (not modos.con_reservas() or 'prueba_carga' in reservas)
             and modos.caben_apoyos('prueba_carga', opcional=True)):
         # Con la foto reducida se pierden el polvo y los fragmentos que asoman en las bocas.
         comparar = recoleccion in fuentes and not modos.con_reservas()
         vista_carga = foto
-        if comparar and max(img.size) > V.LADO_MAX:
+        if (comparar or pedido_en_duda) and max(img.size) > V.LADO_MAX:
             vista_carga = [{'type': 'image_url', 'image_url': {'url': V._imagen_data_url(img, lado=1600)}}]
         # El lector de retiros y el primero de alcance son el mismo modelo.
         # El de carga también hizo la decisión final. Nunca dupliques su voto.
@@ -1065,16 +1070,19 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         contar = bool(not comparar and sol not in (luna, apoyo) and any(independientes)
                       and not (recuento and recuento['bolsas_recuento_completo']))
         carga, grupos, cantidad, voto_carga = _revisar_carga(
-            sol, vista_carga, exigir_pila=not (pila_corroborada or sin_contenido),
+            sol, vista_carga, exigir_pila=not (pila_corroborada or sin_contenido or pedido_en_duda),
             comparar=comparar, contar=contar)
         if carga:
             fuentes[escombros] = [sol]
             confirmadas[escombros] = carga
+            if pedido_en_duda:
+                dudas.pop(escombros, None)
+                pedidos[escombros] = 'compatible'
             recuento = _recuento_pila(recuento, grupos, cantidad)
             if voto_carga:
                 recuento = _corroborar_recuento(recuento, independientes, voto_carga)
             for k in sin_contenido:
-                del dudas[k]
+                dudas.pop(k, None)
             # Las mismas bolsas y algunos restos sueltos no justifican otro retiro.
             otros = retiros.get('confirmadas', {}).get(recoleccion, '').casefold()
             if grupos == 'pila_principal':
@@ -1084,14 +1092,22 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
             elif (recoleccion in fuentes and _BOLSAS.search(comunes) and grupos != 'dos_grupos'
                     and not _OTRO_GRUPO.search(comunes) and (grupos == 'solo_pila' or not _OTRO_GRUPO.search(otros))):
                 del fuentes[recoleccion]
-    if (not fuentes and not confirmadas and scores.get('manteros', 0) >= .50
-            and 'prueba_venta' in reservas and pedidos.get('manteros') != 'contradice'
+    # La consulta de venta mira sólo la foto. Corre cuando la primera lectura no
+    # encontró servicios, o cuando el vecino reportó venta y la decisión no la confirmó.
+    venta_pedida = 'manteros' not in fuentes and pedidos.get('manteros') in ('neutral', 'compatible')
+    if (((not fuentes and not confirmadas and scores.get('manteros', 0) >= .50) or venta_pedida)
+            and 'manteros' in claves
+            and (not modos.con_reservas() or 'prueba_venta' in reservas)
+            and pedidos.get('manteros') != 'contradice'
             and not mercaderia_en_interior(dudas.get('manteros'))
             and modos.caben_apoyos('prueba_venta')):
         evidencia_venta = _venta_en_la_calle(sol, detalles)
         if evidencia_venta:
             fuentes['manteros'] = [sol]
             confirmadas['manteros'] = evidencia_venta
+            dudas.pop('manteros', None)
+            if venta_pedida:
+                pedidos['manteros'] = 'compatible'
     desborde = 'contenedor_desbordado'
     desborde_sin_tipo = desborde in fuentes and not any(tipo in fuentes for tipo in TIPOS)
     volquete_en_lectura = any(_NOMBRE_VOLQUETE.search(lectura[estado].get(desborde, ''))

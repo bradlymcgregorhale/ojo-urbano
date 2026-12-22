@@ -500,7 +500,8 @@ class Configuracion(unittest.TestCase):
             ('venta_en_via_publica', None, '.01', True, ['manteros']),
             ('comercio_establecido', None, '.01', True, []),
             ('sin_respaldo', None, '.01', True, []),
-            ('venta_en_via_publica', 'ocupacion_comercial', '.01', True, ['ocupacion_comercial']),
+            # El vecino reportó venta: la consulta corre aunque la decisión haya visto otra cosa.
+            ('venta_en_via_publica', 'ocupacion_comercial', '.01', True, ['ocupacion_comercial', 'manteros']),
             ('venta_en_via_publica', None, '.006', True, []),
             ('venta_en_via_publica', None, '.01', False, []),
         ):
@@ -530,10 +531,56 @@ class Configuracion(unittest.TestCase):
                         {'probabilidades': [{'key': 'manteros', 'score': .75}]},
                         claves, perfil.verificadores, contexto='Consultan por un puesto.')
                 self.assertEqual(list(fuentes), esperado)
-                self.assertEqual(lectura['pedidos']['manteros'], 'neutral')
+                self.assertEqual(lectura['pedidos']['manteros'], 'compatible' if 'manteros' in fuentes else 'neutral')
                 if 'manteros' in fuentes:
                     self.assertEqual(fuentes['manteros'], [modelo])
-                self.assertEqual(llamadas.count('prueba_venta'), int(activada and not confirmado and saldo == '.01'))
+                self.assertEqual(llamadas.count('prueba_venta'), int(activada and saldo == '.01'))
+
+    def test_el_pedido_de_escombros_en_duda_se_resuelve_mirando_la_carga(self):
+        import prueba_completo as prueba
+
+        modelo = 't/decision'
+        claves = ('recoleccion', 'retiro_escombros', 'obstruccion')
+        obra = {'hay_bolsas_cerradas': True, 'cantidad': 9, 'postura': 'erguidas_como_columna',
+                'llenado': 'llenas_hasta_el_cierre', 'silueta': 'columna_o_bloque_de_caras_rectas',
+                'uniformidad': 'bultos_parecidos_entre_si', 'relieve': 'aristas_o_puntas_duras',
+                'tipo_bolsa': 'consorcio_negra', 'contenido_visible': 'obra', 'lugar': 'vereda_o_calle',
+                'juicio': 'obra_probable', 'polvo_de_obra': False,
+                'evidencia': 'Cascotes asoman por la bolsa de abajo a la izquierda.'}
+        for cambio, respaldo, confirma in (
+            ({}, 'neutral', True),
+            ({}, 'compatible', True),
+            ({'contenido_visible': 'domestico', 'juicio': 'comun_probable'}, 'neutral', False),
+            ({'hay_bolsas_cerradas': False}, 'neutral', False),
+            ({}, 'contradice', False),
+        ):
+            with self.subTest(cambio=cambio, respaldo=respaldo):
+                perfil = M.cargar(V, {}, {'VERIFICADORES_PRUEBA': modelo + ',t/inicio,t/apoyo'})['prueba']
+                llamadas = []
+
+                def responder(lector, mensajes, *, etapa, **opciones):
+                    llamadas.append(etapa)
+                    if etapa == 'prueba_carga':
+                        self.assertNotIn('Bolsas de escombros', json.dumps(mensajes, ensure_ascii=False))
+                        return json.dumps(dict(obra, **cambio))
+                    if etapa == 'prueba_decision':
+                        return json.dumps({'confirmadas': [{'key': 'obstruccion', 'evidencia': 'Vallas en la vereda.'}],
+                            'dudosas': [{'key': 'retiro_escombros',
+                                         'evidencia': 'Bolsas compactas y cerradas, sin cascote ni polvo visibles.'}],
+                            'pedidos': [{'key': 'retiro_escombros', 'respaldo': respaldo}]})
+                    return json.dumps({'confirmadas': [], 'dudosas': []})
+
+                with M.usar(perfil), patch.object(V, '_llamar', side_effect=responder):
+                    fuentes, dudas, lectura = prueba.clasificar(Image.new('RGB', (20, 20)),
+                        {'probabilidades': [{'key': 'retiro_escombros', 'score': .6}]},
+                        claves, perfil.verificadores, contexto='Laprida 1304. Bolsas de escombros')
+                self.assertEqual('retiro_escombros' in fuentes, confirma)
+                self.assertEqual(llamadas.count('prueba_carga'), int(respaldo != 'contradice'))
+                if confirma:
+                    self.assertNotIn('retiro_escombros', dudas)
+                    self.assertEqual(lectura['pedidos']['retiro_escombros'], 'compatible')
+                else:
+                    self.assertEqual(lectura['pedidos']['retiro_escombros'], respaldo)
 
     def test_carga_de_obra_responde_la_pregunta_por_las_bolsas(self):
         import prueba_completo as prueba
@@ -1932,7 +1979,9 @@ class ApiModos(unittest.TestCase):
                       patch.object(V, '_llamar', side_effect=responder)):
                     r = self.cliente.post('/clasificar', files=archivos, data=datos)
                 self.assertEqual(r.status_code, 200, r.text)
-                self.assertCountEqual(etapas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision'] + ['prueba_alcance'] * 2)
+                # El pedido vecinal en duda suma la mirada de cerca a la carga.
+                self.assertCountEqual(etapas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision']
+                                      + ['prueba_alcance'] * 2 + ['prueba_carga'] * (not confirmado))
                 salida = r.json()
                 hallazgos = {p['key'] for p in salida['problemas']}
                 self.assertEqual(hallazgos, {'recoleccion', clave} if confirmado else {'recoleccion'})
@@ -2028,7 +2077,8 @@ class ApiModos(unittest.TestCase):
                 salida = r.json()
                 self.assertEqual(salida['solicitudes_sugeridas']['servicios'], ['manteros'] if puesto else [])
                 self.assertEqual(salida['foto_valida_estado'], 'corresponde' if puesto else 'sin_opinion')
-                self.assertCountEqual(etapas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision'])
+                self.assertCountEqual(etapas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision']
+                                      + ['prueba_venta'] * (not puesto))
 
     def test_prueba_la_vidriera_no_respalda_el_pedido_de_venta_ambulante(self):
         interior = 'Muestras alineadas en la vidriera del local.'
