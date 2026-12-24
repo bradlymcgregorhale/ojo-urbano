@@ -536,6 +536,55 @@ class Configuracion(unittest.TestCase):
                     self.assertEqual(fuentes['manteros'], [modelo])
                 self.assertEqual(llamadas.count('prueba_venta'), int(activada and saldo == '.01'))
 
+    def test_una_pila_ordenada_sin_pedido_se_mira_como_posible_puesto(self):
+        import prueba_completo as prueba
+
+        modelo = 't/decision'
+        claves = ('recoleccion', 'retiro_muebles', 'manteros', 'obstruccion')
+        carton = 'Cajas y cartones plegados apilados en la vereda junto al contenedor.'
+        puesto = 'Prendas dobladas sobre una caja y otras sobre un paño, con alguien al lado.'
+        perfil = M.cargar(V, {}, {'VERIFICADORES_PRUEBA': modelo + ',t/inicio,t/apoyo'})['prueba']
+        self.assertIsNone(perfil.motivo)
+        for evidencia, contexto, venta, aparte, esperado, consultas in (
+            # 8613: la pila era la mercadería y no queda un retiro que pedir.
+            # y el puesto queda en el lugar que ocupaba, antes de los otros hallazgos.
+            (carton, '', 'venta_en_via_publica', False, ['manteros', 'obstruccion'], 1),
+            (carton, 'Calle Ejemplo 1234', 'venta_en_via_publica', False, ['manteros', 'obstruccion'], 1),
+            (carton, '', 'venta_en_via_publica', True, ['recoleccion', 'obstruccion', 'manteros'], 1),
+            (carton, '', 'venta_en_via_publica', None, ['recoleccion', 'obstruccion', 'manteros'], 1),
+            (carton, '', 'sin_respaldo', False, ['recoleccion', 'obstruccion'], 1),
+            (carton, '', 'comercio_establecido', False, ['recoleccion', 'obstruccion'], 1),
+            ('Bolsas negras cerradas junto al cordón.', '', 'venta_en_via_publica', False,
+             ['recoleccion', 'obstruccion'], 0),
+            # El vecino pidió el retiro y la foto lo respalda: no se vuelve a mirar.
+            (carton, 'Hay cartones tirados', 'venta_en_via_publica', False, ['recoleccion', 'obstruccion'], 0),
+        ):
+            with self.subTest(evidencia=evidencia, contexto=contexto, venta=venta, aparte=aparte):
+                llamadas = []
+
+                def responder(lector, mensajes, *, etapa, **opciones):
+                    llamadas.append(etapa)
+                    if etapa == 'prueba_venta':
+                        self.assertEqual(lector, modelo)
+                        self.assertIn('residuos_aparte', mensajes[0]['content'])
+                        respuesta = {'producto_y_ubicacion': puesto, 'decision': venta}
+                        if aparte is not None:
+                            respuesta['residuos_aparte'] = aparte
+                        return json.dumps(respuesta)
+                    hallazgos = [{'key': 'recoleccion', 'evidencia': evidencia},
+                                 {'key': 'obstruccion', 'evidencia': 'Una valla colocada desvía el paso.'}
+                                 ] if etapa == 'prueba_decision' else []
+                    pedidos = [{'key': 'recoleccion', 'respaldo': 'compatible'}] if 'cartones' in contexto else []
+                    return json.dumps({'confirmadas': hallazgos, 'dudosas': [], 'pedidos': pedidos})
+
+                with M.usar(perfil), patch.object(V, '_llamar', side_effect=responder):
+                    fuentes, _, lectura = prueba.clasificar(
+                        Image.new('RGB', (20, 20)), {'probabilidades': []}, claves, perfil.verificadores,
+                        contexto=contexto)
+                self.assertEqual(list(fuentes), esperado)
+                self.assertEqual([c['key'] for c in lectura['categorias']], esperado)
+                self.assertEqual(llamadas.count('prueba_venta'), consultas)
+
     def test_el_pedido_de_escombros_en_duda_se_resuelve_mirando_la_carga(self):
         import prueba_completo as prueba
 

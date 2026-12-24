@@ -455,10 +455,17 @@ def _hay_vidrios_descartados(modelo, vistas):
     return False
 
 
-def _venta_en_la_calle(modelo, vistas):
+def _venta_en_la_calle(modelo, vistas, *, pila=None):
+    """Con `pila`, anota ahí si además de la mercadería hay residuos descartados aparte."""
     decisiones = ('venta_en_via_publica', 'comercio_establecido', 'sin_respaldo')
-    esquema = _objeto({'producto_y_ubicacion': _TEXTO, 'decision': {'type': 'string', 'enum': list(decisiones)}})
-    mensajes = [{'role': 'system', 'content': cargar_prompt('prueba/venta') + '\n' + _PUESTO_MOVIL},
+    campos = {'producto_y_ubicacion': _TEXTO, 'decision': {'type': 'string', 'enum': list(decisiones)}}
+    texto = cargar_prompt('prueba/venta') + '\n' + _PUESTO_MOVIL
+    if pila is not None:
+        campos['residuos_aparte'] = {'type': 'boolean'}
+        texto += ('\nEn residuos_aparte indicá true sólo si, además de lo que describís, se ven residuos '
+                  'descartados en otro lugar de la vía pública, fuera de los contenedores.')
+    esquema = _objeto(campos)
+    mensajes = [{'role': 'system', 'content': texto},
                 {'role': 'user', 'content': vistas}]
     try:
         valor = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=480, intentos=1,
@@ -467,6 +474,8 @@ def _venta_en_la_calle(modelo, vistas):
         if valor.get('decision') not in decisiones or not isinstance(evidencia, str) or not evidencia.strip():
             raise ValueError('Lectura de venta incompleta')
         if valor['decision'] == 'venta_en_via_publica':
+            if pila is not None:
+                pila['residuos_aparte'] = valor.get('residuos_aparte')
             return V._texto_limpio(evidencia, V.EVID_MAX)
     except modos.ConsultaSinSaldo:
         pass
@@ -683,6 +692,8 @@ def _recuento_pila(recuento, grupos, cantidad):
 
 
 _BOLSAS = re.compile(r'\b(?:bolsas?|sacos?)\b')
+# Lo doblado o apilado con prolijidad puede ser mercadería de un puesto y no descarte.
+_PILA_ORDENADA = re.compile(r'\b(?:apilad\w+|plegad\w+|doblad\w+|prendas?|ropa|telas?|pañ\w+|mantas?)\b')
 _CALLE_Y_ALTURA = re.compile(r"(?:\d{1,2} de )?[^\W\d_][\w.' -]{0,89}[ \t]+\d{1,5}\.?", re.I)
 _CONTENIDO_NO_VISIBLE = re.compile(
     r'\b(?:contenido (?:oculto|ambiguo|indeterminado)|no se distingue (?:que residuos|el contenido))\b')
@@ -1095,17 +1106,33 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     # La consulta de venta mira sólo la foto. Corre cuando la primera lectura no
     # encontró servicios, o cuando el vecino reportó venta y la decisión no la confirmó.
     venta_pedida = 'manteros' not in fuentes and pedidos.get('manteros') in ('neutral', 'compatible')
-    if (((not fuentes and not confirmadas and scores.get('manteros', 0) >= .50) or venta_pedida)
+    # 8613: ropa doblada sobre una caja, con alguien al lado, leída como cartón plegado.
+    # Sin un pedido vecinal que respalde el retiro, la pila ordenada se mira como posible puesto.
+    pila_ordenada = [] if 'manteros' in fuentes else [
+        k for k in (recoleccion, 'retiro_muebles')
+        if k in fuentes and pedidos.get(k) != 'compatible'
+        and _PILA_ORDENADA.search(confirmadas.get(k, '').casefold())]
+    puesto = {} if pila_ordenada else None
+    if (((not fuentes and not confirmadas and scores.get('manteros', 0) >= .50) or venta_pedida or pila_ordenada)
             and 'manteros' in claves
             and (not modos.con_reservas() or 'prueba_venta' in reservas)
             and pedidos.get('manteros') != 'contradice'
             and not mercaderia_en_interior(dudas.get('manteros'))
             and modos.caben_apoyos('prueba_venta')):
-        evidencia_venta = _venta_en_la_calle(sol, detalles)
+        evidencia_venta = _venta_en_la_calle(sol, detalles, pila=puesto)
         if evidencia_venta:
             fuentes['manteros'] = [sol]
             confirmadas['manteros'] = evidencia_venta
             dudas.pop('manteros', None)
+            if puesto and puesto['residuos_aparte'] is False:
+                # La pila era la mercadería: no queda un retiro que pedir por ella,
+                # y el puesto ocupa su lugar en el orden de los hallazgos.
+                for hallazgos in (fuentes, confirmadas):
+                    orden = {('manteros' if k == pila_ordenada[0] else k): None
+                             for k in hallazgos if k != 'manteros' and k not in pila_ordenada[1:]}
+                    orden = {k: hallazgos[k] for k in orden}
+                    hallazgos.clear()
+                    hallazgos.update(orden)
             if venta_pedida:
                 pedidos['manteros'] = 'compatible'
     desborde = 'contenedor_desbordado'
