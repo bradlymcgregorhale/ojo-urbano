@@ -23,6 +23,7 @@ import concurrent.futures
 import hashlib
 import hmac
 import io
+import ipaddress
 import json
 import math
 import os
@@ -368,12 +369,25 @@ def _hay_cuota():
         return True
 
 
+def _red_cliente(ip):
+    """La clave del límite por IP. En IPv6 es la red /64: una sola conexión
+    recibe una /64 entera y, contada por dirección, cada pedido estrenaría
+    su propio cupo."""
+    try:
+        direccion = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if direccion.version == 6 and direccion.ipv4_mapped is None:
+        return str(ipaddress.ip_network(f"{direccion}/64", strict=False).network_address) + "/64"
+    return ip
+
+
 def _ip_cliente(request):
     if CONFIAR_PROXY:
         reenviada = request.headers.get("x-forwarded-for", "")
         if reenviada:
-            return reenviada.split(",")[0].strip()
-    return request.client.host if request.client else "?"
+            return _red_cliente(reenviada.split(",")[0].strip())
+    return _red_cliente(request.client.host) if request.client else "?"
 
 
 def _purgar_pedidos(ahora):
@@ -426,6 +440,14 @@ async def _leer_acotado(archivo):
     return b"".join(trozos)
 
 
+# Los únicos formatos que se decodifican. Sin esta lista Pillow elige el
+# decodificador por el contenido y un desconocido alcanza los de EPS, PSD,
+# TIFF y el resto con bytes armados a medida.
+# MPO (la foto doble de algunos celulares) entra por el decodificador JPEG;
+# no tiene uno propio que nombrar acá.
+FORMATOS_FOTO = ("JPEG", "PNG", "WEBP")
+
+
 def _abrir_imagen(datos):
     """Abre la foto rechazando bombas de descompresión antes de decodificarla.
 
@@ -437,7 +459,7 @@ def _abrir_imagen(datos):
     """
     demasiado = f"la foto supera los {MAX_PIXELES // 1_000_000} megapíxeles"
     try:
-        img = Image.open(io.BytesIO(datos))
+        img = Image.open(io.BytesIO(datos), formats=FORMATOS_FOTO)
         ancho, alto = img.size
         if ancho * alto > MAX_PIXELES:
             raise HTTPException(400, demasiado)
@@ -1320,11 +1342,15 @@ async def guardias(request, call_next):
     es_comparar = ruta.endswith("/comparar") or ruta.endswith("/vehiculo") or es_lote
     if request.method == "POST" and (ruta.endswith("/clasificar")
                                      or ruta.endswith("/trabajos") or es_comparar):
+        # En bytes: compare_digest sobre str falla con un token no ASCII.
         if API_TOKEN and not hmac.compare_digest(
-                request.headers.get("x-api-token", ""), API_TOKEN):
+                request.headers.get("x-api-token", "").encode("utf-8", "surrogateescape"),
+                API_TOKEN.encode("utf-8")):
             return JSONResponse({"detail": "token inválido o ausente"}, status_code=401)
         declarado = request.headers.get("content-length", "")
-        if not declarado.isdigit():
+        # Con Transfer-Encoding el cuerpo real no es el que declara
+        # Content-Length, y el techo de abajo mediría el número equivocado.
+        if not declarado.isdigit() or "transfer-encoding" in request.headers:
             # Sin Content-Length (cuerpo chunked) el techo de tamaño no se
             # puede aplicar antes de que el parser multipart lea todo. Los
             # navegadores y curl siempre lo mandan en un multipart.

@@ -28,13 +28,17 @@ def _imagen_url(imagen):
         'data:image/jpeg;base64,' + base64.b64encode(buffer.getvalue()).decode()}}
 
 
+# Los mismos formatos que acepta el servidor al abrir una foto.
+FORMATOS_FOTO = ("JPEG", "PNG", "WEBP")
+
+
 def solicitud(datos, *, vistas=True):
     raw = PLANTILLA.read_bytes()
     if hashlib.sha256(raw).hexdigest() != PLANTILLA_SHA256:
         raise ValueError('Plantilla de contenedores modificada')
     cuerpo = json.loads(raw)
     cuerpo["model"] = MODELO
-    with Image.open(io.BytesIO(datos)) as fuente:
+    with Image.open(io.BytesIO(datos), formats=FORMATOS_FOTO) as fuente:
         imagen = ImageOps.exif_transpose(fuente).convert('RGB')
     contenido = cuerpo['messages'][1]['content']
     contenido[-1] = _imagen_url(imagen)
@@ -69,7 +73,7 @@ def requiere_presencia(inventario):
 def solicitud_presencia(datos, modelo):
     """Pregunta independiente de presencia, sin el inventario ni votos anteriores."""
     prompt = (Path(__file__).parent / 'prompts/inventario/presencia.txt').read_text(encoding='utf-8')
-    with Image.open(io.BytesIO(datos)) as fuente:
+    with Image.open(io.BytesIO(datos), formats=FORMATOS_FOTO) as fuente:
         imagen = ImageOps.exif_transpose(fuente).convert('RGB')
     return {'model': modelo, 'temperature': 0, 'max_tokens': 1000,
             'top_p': 1, 'reasoning': {'effort': 'low'}, 'usage': {'include': True},

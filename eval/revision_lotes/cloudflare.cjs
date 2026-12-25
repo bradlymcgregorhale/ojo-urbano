@@ -1,7 +1,7 @@
 'use strict';
 /* Puerta de acceso para la bandeja privada, sin publicar su clave local. */
-const fs=require('fs'),crypto=require('crypto'),http=require('http'),path=require('path');
-const fslog='/Users/bradlyhale/Library/Logs/Ojo-Urbano/cloudflare-debug.log';
+const fs=require('fs'),crypto=require('crypto'),http=require('http'),os=require('os'),path=require('path');
+const fslog=path.join(os.homedir(),'Library/Logs/Ojo-Urbano/cloudflare-debug.log');
 const debug=(...a)=>{try{fs.appendFileSync(fslog,new Date().toISOString()+' '+a.map(x=>typeof x==='object'?JSON.stringify(x):String(x)).join(' ')+'\n');}catch(e){}};
 function crearValidador(config,cargarClaves){
  let claves=[],vence=0;

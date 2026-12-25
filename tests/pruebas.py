@@ -226,6 +226,29 @@ código = pedir_crudo({"Content-Type": tipo, "Transfer-Encoding": "chunked"})
 check("sin Content-Length devuelve 411 (no hay bypass chunked)",
       código == 411, f"HTTP {código}")
 
+código = pedir_crudo({"Content-Type": tipo, "Content-Length": "10",
+                      "Transfer-Encoding": "chunked"})
+check("Content-Length junto con Transfer-Encoding también devuelve 411",
+      código == 411, f"HTTP {código}")
+
+S.API_TOKEN = "secreto-ñ"
+try:
+    código = pedir_crudo({"Content-Type": tipo, "Content-Length": "10",
+                          "X-Api-Token": "clave-\u00f1"})
+    check("un token con caracteres no ASCII se rechaza con 401, no con 500",
+          código == 401, f"HTTP {código}")
+finally:
+    S.API_TOKEN = ""
+
+for _ip, _clave in (("203.0.113.8", "203.0.113.8"),
+                    ("2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::/64"),
+                    ("2001:db8:1:2::1", "2001:db8:1:2::/64"),
+                    ("2001:db8:1:3::1", "2001:db8:1:3::/64"),
+                    ("::ffff:203.0.113.8", "::ffff:203.0.113.8"),
+                    ("no-es-ip", "no-es-ip")):
+    check(f"el límite por IP cuenta {_ip} como {_clave}",
+          S._red_cliente(_ip) == _clave, S._red_cliente(_ip))
+
 # El Content-Length mide el multipart entero: una foto justo por debajo del
 # techo no puede rechazarse por culpa de boundaries y headers.
 casi = FOTO + b"\0" * (S.MAX_BYTES - len(FOTO) - 512)
@@ -1683,6 +1706,19 @@ _ex.save(_buf, format="JPEG", exif=_exif)
 _abierta = S._abrir_imagen(_buf.getvalue())
 check("una foto con EXIF Orientation=6 se endereza al abrirla",
       _abierta.size == (20, 40), str(_abierta.size))
+
+# Solo se decodifican los formatos de foto: el resto no llega a su decodificador.
+for _formato, _entra in (("JPEG", True), ("PNG", True), ("WEBP", True),
+                         ("TIFF", False), ("GIF", False), ("BMP", False), ("ICO", False)):
+    _buf = io.BytesIO()
+    PIL_Image.new("RGB", (40, 20), (10, 10, 10)).save(_buf, format=_formato)
+    try:
+        S._abrir_imagen(_buf.getvalue())
+        _abrio = True
+    except S.HTTPException as _e:
+        _abrio = False if _e.status_code == 400 else None
+    check(f"una imagen {_formato} {'se abre' if _entra else 'se rechaza con 400'}",
+          _abrio is _entra, str(_abrio))
 
 # La patente publicada vive SOLO en problemas: si el hallazgo cae a posibles
 # o a descartados_por_foto (foto que no corresponde), la patente se pela.

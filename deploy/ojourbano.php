@@ -91,6 +91,12 @@ $base    = '/ojourbano';
 
 $uri  = parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH );
 $qs   = isset( $_SERVER['QUERY_STRING'] ) ? $_SERVER['QUERY_STRING'] : '';
+// Solo se reenvía lo que está bajo $base. Sin esto, una ruta que no empieza
+// ahí arma un destino con otro host o puerto pegado al del servicio.
+if ( ! is_string( $uri ) || ( $uri !== $base && 0 !== strpos( $uri, $base . '/' ) ) ) {
+	http_response_code( 404 );
+	exit;
+}
 $path = substr( $uri, strlen( $base ) );
 if ( '' === $path || false === $path ) {
 	header( 'Location: ' . $base . '/' );
@@ -174,8 +180,7 @@ $resp = curl_exec( $ch );
 if ( false === $resp ) {
 	http_response_code( 502 );
 	header( 'Content-Type: text/plain; charset=utf-8' );
-	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- La respuesta es texto plano, no HTML.
-	echo 'Ojo Urbano no está disponible en este momento (' . curl_error( $ch ) . ')';
+	echo 'Ojo Urbano no está disponible en este momento.';
 	exit;
 }
 $hsize = curl_getinfo( $ch, CURLINFO_HEADER_SIZE );

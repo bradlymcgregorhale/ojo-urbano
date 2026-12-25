@@ -1,6 +1,7 @@
 """Comprueba el intermediario PHP real, con y sin reconstrucción de multipart."""
 import email.parser
 import email.policy
+import http.client
 import http.server
 import json
 from pathlib import Path
@@ -43,6 +44,66 @@ class IntermediarioTests(unittest.TestCase):
             script.write_text(codigo)
             salida = subprocess.check_output(['php', str(script)], text=True).splitlines()
         self.assertEqual(salida, [c[2] for c in casos])
+
+    @unittest.skipUnless(shutil.which('php'), 'La prueba del intermediario necesita PHP con cURL')
+    def test_solo_reenvia_rutas_bajo_su_carpeta(self):
+        vistos = []
+
+        class Backend(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                vistos.append(self.path)
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(b'{}')
+
+            def log_message(self, *args):
+                pass
+
+        backend = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Backend)
+        threading.Thread(target=backend.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                proxy = Path(tmp) / 'index.php'
+                original = (Path(__file__).resolve().parents[1] / 'deploy/ojourbano.php').read_text()
+                proxy.write_text(original.replace('http://127.0.0.1:8091',
+                                                  'http://127.0.0.1:' + str(backend.server_port)))
+                with socket.socket() as sock:
+                    sock.bind(('127.0.0.1', 0))
+                    puerto = sock.getsockname()[1]
+                proc = subprocess.Popen(['php', '-S', f'127.0.0.1:{puerto}', str(proxy)],
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                try:
+                    for _ in range(100):
+                        try:
+                            with socket.create_connection(('127.0.0.1', puerto), timeout=.1):
+                                break
+                        except OSError:
+                            time.sleep(.02)
+
+                    def estado(ruta):
+                        conexion = http.client.HTTPConnection('127.0.0.1', puerto, timeout=5)
+                        try:
+                            conexion.request('GET', ruta)
+                            respuesta = conexion.getresponse()
+                            respuesta.read()
+                            return respuesta.status
+                        finally:
+                            conexion.close()
+
+                    self.assertEqual(estado('/ojourbano/salud'), 200)
+                    self.assertEqual(vistos, ['/salud'])
+                    for ruta in ('/otra/salud', '/ojourbanoX/salud', '/ojourbano@evil.example/',
+                                 '/ojourbano:9/salud', '/x/ojourbano/salud'):
+                        with self.subTest(ruta=ruta):
+                            self.assertEqual(estado(ruta), 404)
+                    self.assertEqual(vistos, ['/salud'])
+                finally:
+                    proc.terminate()
+                    proc.wait(timeout=5)
+        finally:
+            backend.shutdown()
+            backend.server_close()
 
     @unittest.skipUnless(shutil.which('php'), 'La prueba del intermediario necesita PHP con cURL')
     def test_modos_en_cuerpo_crudo_y_reconstruido(self):
