@@ -12,3 +12,4 @@ contenedor_secos: verde de reciclables; el color de un recipiente no se deduce d
 reparacion_vereda: rotura física de baldosas o pavimento peatonal, sin confundir grietas de la calzada.
 plantacion_arbol: plantera o cazuela vacía y abierta en la vereda, sin árbol, donde debería haber uno; un árbol enfermo o dañado no es esta categoría.
 obstruccion: obstáculo que impide o desvía el paso; no dupliques la categoría de retiro por un objeto que deja paso suficiente.
+situacion_calle: persona acostada o instalada en la vía pública sobre cartones, colchón o frazadas, o con sus pertenencias armadas para quedarse; confirmala con esa evidencia. Alguien sentado un rato, esperando o de paso no alcanza. Los cartones, mantas, envoltorios y bolsas que esa persona usa o tiene alrededor mientras está ahí son parte de la misma escena y no justifican recoleccion ni retiro_muebles.
