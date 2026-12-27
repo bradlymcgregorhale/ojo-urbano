@@ -54,43 +54,7 @@ Si una línea trae importe sin ID de generación pero identifica el pedido, mode
 
 ## Comprobación de regresiones del resultado final
 
-Estas comprobaciones no hacen llamadas a OpenRouter:
-
-```sh
-.venv/bin/python pruebas.py
-
-PYTHONHASHSEED=0 .venv/bin/python eval/vision/pipeline.py run \
-  --baseline eval/vision/private/runs/20260906-preservation-core.json
-
-PYTHONHASHSEED=0 .venv/bin/python eval/vision/pipeline.py run \
-  --baseline eval/vision/private/runs/20260906-preservation-green.json
-
-PYTHONHASHSEED=0 .venv/bin/python eval/vision/pipeline.py run \
-  --baseline eval/vision/private/runs/20260906-preservation-cardboard.json
-
-PYTHONHASHSEED=0 .venv/bin/python eval/vision/pipeline.py run \
-  --baseline eval/vision/private/runs/20260906-preservation-cement.json
-```
-
-La primera referencia incluye once fotos históricas y de control. La segunda reproduce las tres lecturas originales del reporte del contenedor verde, incluidas las respuestas contradictorias. Las dos últimas protegen cartón con muebles y sacos de cemento. Una lectura nueva que casualmente acierta no reemplaza la reproducción del fallo reportado.
-
-El runner ejecuta `servidor.procesar()` y `_publica()`: consenso, repreguntas, arbitraje, fusión y elegibilidad de escombros, más el contrato público. Solo sustituye la inferencia local por su resultado registrado y el transporte de OpenRouter por respuestas de la petición exacta. También comprueba invariantes del contrato, claves internas en la descripción y recomendaciones explícitas de reparación/reposición sin una incidencia confirmada. Estas comprobaciones de prosa no certifican cada afirmación de una descripción.
-
-Con `--baseline`, el código de salida es `0` cuando no aparecen discrepancias nuevas, `1` cuando hay una regresión y `2` cuando la evidencia está incompleta o no es comparable. El HTML distingue "Discrepancia conocida" de "Regresión nueva" y muestra las mejoras. El JSON conserva `fail` para toda discrepancia con las etiquetas. No se cambian las etiquetas para obtener un resultado verde. T109 publica un contenedor verde de secos y el somier como voluminoso, con descripción coherente y sin reparación. T008, T050, U022 y V049 conservan sus resultados esperados.
-
-El evaluador puntúa las etiquetas `true` y `false`. Las que figuran como `null` aparecen en el HTML como pendientes. La selección requiere al menos una etiqueta revisada por caso.
-
-`20260906-validation-final.html` reúne las 14 fotos, todas aprobadas. Es un resumen para revisión; para replay se usan los cuatro archivos anteriores. Se validaron 648 checks y 14 cargas en el navegador local. Esta última corrección y sus pruebas dirigidas costaron US$0.024243, para un total de desarrollo de US$0.144117. Los replays finales y las cargas de navegador no hicieron llamadas pagas. La validación de cargas en producción se registra por separado.
-
-La revisión de pesos usa `local_training.py` para conservar las puntuaciones originales sobre fotos de referencia mientras incorpora las correcciones revisadas. Cambia los dos cabezales de escombros y los tres de tipo de contenedor, manteniendo los demás cabezales, el scaler y la gravedad. El ajuste reproduce exactamente sus coeficientes. El clasificador auxiliar para materiales mixtos usa todas las etiquetas de `photo_tags`; usar sólo la etiqueta principal había omitido 106 positivos secundarios en un candidato anterior. Ese candidato quedó descartado y archivado.
-
-No aparecieron errores nuevos frente a los pesos originales en 4267 registros de material ni en 2610 fotos etiquetadas de contenedores. Son comprobaciones retrospectivas, no una medición independiente de precisión. Las 31 fotos de control de septiembre, excluidas del ajuste, conservaron sus resultados de material: 31 correctas al umbral de 0.5. Tampoco son 31 validaciones completas de la API.
-
-La carga en producción agregó una variante: un verificador omite el tipo de contenedor, mientras los otros dos coinciden en húmedos. Esa omisión permite abrir la misma revisión dirigida si las tres lecturas terminaron correctamente; no cambia los requisitos para confirmar verde. La variante lleva el total a 649 checks y conserva los 14 replays sin regresiones ni llamadas pagas.
-
-T109 está incluido como corrección de entrenamiento y como regresión del pipeline, no como prueba independiente de generalización. Un puntaje local fuerte sólo abre la revisión dirigida: hacen falta dos lecturas explícitas de verde y comprobar que no haya otro contenedor húmedo separado. Los controles de contenedores negros, grises y escenas con dos tipos conservan sus resultados. Los datos, scripts reproducibles, costos y auditorías están en `private/experiments/20260906-night-container/`. Las referencias anteriores se conservan para revisar el cambio de pesos de forma explícita.
-
-El replay sin red fija las respuestas históricas guardadas dentro de la referencia, aunque haya vencido la caché normal. Esto prueba cambios de código con evidencia constante. Un cambio de prompt que genera una petición distinta necesita nueva evidencia. Un cambio de pesos, extracción de características o dependencias invalida la predicción local; la comparación también detecta cambios de foto, etiquetas, contexto o lectura local.
+Las pruebas de `python pruebas.py` no hacen llamadas a OpenRouter. La evaluación de fotos usa `prueba` de forma predeterminada y no necesita pesos ni predicciones previas. Una respuesta guardada sólo se reutiliza con la misma solicitud. Si cambiaron los prompts, una respuesta faltante queda sin puntuar.
 
 Para reproducir Completo (prueba), usá el perfil `prueba` configurado en la candidata y los archivos privados de la misma ejecución:
 
@@ -99,7 +63,7 @@ Para reproducir Completo (prueba), usá el perfil `prueba` configurado en la can
   --ids "$caso" --respuestas-prueba "$respuestas_guardadas" --out "$informe_nuevo"
 ```
 
-El comando usa la ruta real `/clasificar/` con la predicción local guardada. Cada respuesta HTTP original de OpenRouter se guarda bajo `respuestas` en un objeto indexado por SHA-256. Calculá la huella con `eval.vision.run.fingerprint` de `{"endpoint": URL, "body": JSON_de_la_consulta}`. Incluye los mensajes, la imagen, el esquema y los parámetros que recibió el proveedor. El verificador procesa los recibos archivados para aplicar sus reglas de costo y el informe registra cero cargos nuevos. Si falta alguna huella, el caso queda sin puntuar. Podés correr sin `--respuestas-prueba` para identificar qué solicitudes faltan o usar `--baseline` para reutilizar una reproducción anterior del mismo modo.
+El comando usa la ruta real `/clasificar/` con la foto verificada por su huella. Cada respuesta HTTP original de OpenRouter se guarda bajo `respuestas` en un objeto indexado por SHA-256. Calculá la huella con `eval.vision.run.fingerprint` de `{"endpoint": URL, "body": JSON_de_la_consulta}`. Incluye los mensajes, la imagen, el esquema y los parámetros que recibió el proveedor. El verificador procesa los recibos archivados para aplicar sus reglas de costo y el informe registra cero cargos nuevos. Si falta alguna huella, el caso queda sin puntuar. Podés correr sin `--respuestas-prueba` para identificar qué solicitudes faltan o usar `--baseline` para reutilizar una reproducción anterior del mismo modo.
 
 Para reproducir la cola de la página, agregá `--ruta-prueba trabajos`. El evaluador exige un trabajo nuevo, consulta `/trabajos/?id=...` y comprueba que el resultado conserve el pedido de consumo asignado al recibir la foto. El informe JSON guarda `ruta_prueba`. Usá otro nombre de salida para conservar los informes de las dos rutas.
 
@@ -109,7 +73,7 @@ También podés fijar `contexto_esperado` en los casos con texto vecinal. Por ej
 
 ### Medición con lecturas nuevas
 
-Una vez definido el presupuesto, usá la candidata con `PRUEBA_RESERVAS_USD` configurado y elegí los casos por ID. La medición parte de predicciones locales guardadas y ejecuta la ruta elegida con las llamadas reales del perfil.
+Una vez definido el presupuesto, usá la candidata con `PRUEBA_RESERVAS_USD` configurado y elegí los casos por ID. La medición ejecuta la ruta elegida con las llamadas reales del perfil.
 
 ```sh
 .venv/bin/python -m eval.vision.pipeline run --modo prueba --live --budget "$tope_del_lote" \
@@ -124,36 +88,13 @@ Cada foto nueva requiere USD 0,01 disponibles del presupuesto del lote. El saldo
 
 Para volver a medir una foto, conciliá primero todos sus intentos previos con `eval.vision.consumo` y pasá el archivo de `--detalle` en `--consumo-previo`. La medición busca la huella de los bytes enviados y resta el gasto anterior del centavo disponible. Si falta conciliar un importe o las lecturas base no entran en ese saldo, frena antes de enviar la foto. El informe conserva la huella del detalle previo y registra por separado el cargo nuevo y el acumulado. Para la conciliación siguiente, repetí `--casos` una vez por manifiesto y `--uso` una vez por log. Si reenviás la misma foto, el detalle suma los pedidos de todas las tandas por huella. Si incluís el mismo pedido dos veces, el comando avisa y podés corregir la lista de archivos.
 
-Para capturar nuevas predicciones locales y completar peticiones pendientes:
-
-```sh
-PYTHONHASHSEED=0 .venv/bin/python eval/vision/pipeline.py local --ids r4-T050 r5-U003
-PYTHONHASHSEED=0 .venv/bin/python eval/vision/pipeline.py run --ids r4-T050 r5-U003 --live --budget 0.50
-```
-
-`local` carga los pesos reales una sola vez, toma el candado sin terminar otro servidor y no llama a OpenRouter. El modo `run` nunca utiliza un clasificador ficticio para suplir datos faltantes. Por defecto exige las primeras lecturas ya guardadas; `--allow-initial-live` autoriza capturarlas si faltan. Las llamadas del pipeline se serializan para respetar la reserva de gasto. Una respuesta con JSON válido pero esquema inválido se registra como incompleta y se retira de la caché.
-
 Antes de aceptar una nueva referencia, comparar el resultado con la anterior y revisar las diferencias de categorías y descripción. Conservar la referencia posterior a una corrección: volver a una referencia anterior permitiría que reapareciese un fallo ya corregido.
 
 La colección reúne 834 combinaciones de foto y contexto, con 828 fotos: 785 revisiones de las rondas históricas, 40 revisiones de escombros de septiembre, seis variantes con contexto, el contenedor verde TC_03772 y los dos casos de cartón/muebles y sacos de cemento. Hay 86 casos difíciles y una selección habitual de 12, más los dos reportes nuevos. Las fotos, etiquetas individuales, respuestas y reportes quedan en `private/`, excluido de Git.
 
 ## Qué ejecutar cuando cambia algo
 
-Para entrenar sólo los tres tipos de contenedor, `local_training.refine_container_heads()` parte del paquete actual y conserva sus puntuaciones sobre fotos de referencia. Recibe las características de referencia, las características revisadas y un diccionario por foto con los tres tipos y valores booleanos explícitos. Devuelve un candidato separado y los datos del ajuste. No reemplaza `model.joblib`. Mantiene el scaler, los otros 31 cabezales, los modelos auxiliares y las correcciones anteriores como punto de partida. La conservación de puntuaciones limita los cambios, pero no garantiza que las decisiones de contenedores permanezcan iguales.
-
-Para probar fotos completas junto con recortes, uso `view_training.view_features()` con embeddings y puntuaciones del modelo de origen congelados. `fit_view_classifier()` aprende una categoría por vez desde la etiqueta de la foto, sin asignar automáticamente esa etiqueta al primer recorte. Puedo agregar etiquetas de recortes comprobados y dejar los demás como desconocidos (`NaN`). `predict_view_classifiers()` combina las vistas válidas y devuelve las probabilidades por foto. El candidato es separado: este módulo no modifica los pesos ni la API.
-
-En cada partición excluyo todas las vistas y etiquetas de recortes de las fotos que se van a evaluar. Agrupo escenas relacionadas cuando tengo evidencia, pero un hash distinto o la falta de coordenadas no prueban que sean escenas independientes. Los ejemplos revisados durante el desarrollo no sustituyen una nueva validación ciega.
-
-Antes de ajustar, excluir fotos de validación y duplicados de la referencia y del entrenamiento. Seleccionar configuraciones con las fotos de desarrollo; usar las fotos protegidas para detectar regresiones. Medir el conjunto completo de tipos por foto: omitir un contenedor o agregar uno inexistente cuenta como error. El objetivo es al menos 90% en fotos independientes, además de conservar los casos protegidos. Una exactitud por etiqueta, un resultado sobre fotos de entrenamiento o una selección repetida sobre el mismo benchmark no demuestra ese objetivo.
-
-Las pruebas del ajuste y de la suite se ejecutan sin llamadas pagas:
-
-```sh
-.venv/bin/python -m unittest eval.vision.test_runner eval.vision.test_view_training
-```
-
-Los experimentos de contenedores, sus características reutilizables y sus resultados quedan en `private/container-training/`. Conservar los pesos de origen, las etiquetas, los hashes de las fotos y la configuración junto a cada candidato para poder reproducirlo. Un candidato con regresiones queda fuera de producción aunque mejore el promedio.
+Para cambios en la API, usá `python pruebas.py` y la evaluación de `prueba` de arriba. Los comandos de abajo permiten estudiar lectores individuales y comparar registros históricos.
 
 | Cambio | Comprobación |
 | --- | --- |

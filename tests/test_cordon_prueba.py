@@ -25,7 +25,7 @@ class DetalleCordonTest(unittest.TestCase):
                 with patch.object(prueba, '_leer', side_effect=leer), patch.object(
                         prueba, '_detalle_cordon', return_value=(decision, 'Detalle revisado.')):
                     fuentes, dudas, _ = prueba.clasificar(
-                        foto, {}, (cordon, 'barrido'), (sol, 'lector', 'apoyo'))
+                        foto, (cordon, 'barrido'), (sol, 'lector', 'apoyo'))
                 self.assertIn('barrido', fuentes)
                 self.assertEqual(cordon in fuentes, esperado)
                 self.assertEqual(cordon in dudas, not esperado)

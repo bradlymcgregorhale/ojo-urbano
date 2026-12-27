@@ -16,14 +16,14 @@ with open(sys.argv[1], "rb") as f:
 r.raise_for_status()
 data = r.json()
 
-if data["hay_problema"]:
-    print(f"Gravedad máxima: {data['gravedad_maxima']}/5")
+if data.get("analisis_estado") == "sin_verificacion":
+    print("No se pudo verificar la foto.")
+elif data["hay_problema"]:
     for p in data["problemas"]:
         # Una entrada puede venir con "key" (categoría propia) o con "codigo"
         # (prestación del catálogo completo de la Ciudad), nunca con las dos.
         ident = p.get("key") or p.get("codigo")
-        # "fuentes" es un conteo (v4): cuántas fuentes del consenso la sostienen.
-        print(f"{ident:30s} gravedad={p['gravedad']} fuentes={p['fuentes']}")
+        print(f"{ident:30s} fuentes={p['fuentes']}")
 elif data.get("hay_reclamo"):
     print("Hay un reclamo en el texto, sin problema confirmado en la foto")
 else:

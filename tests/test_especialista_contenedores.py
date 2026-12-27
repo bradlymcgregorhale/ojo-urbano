@@ -178,18 +178,15 @@ class Inventario(unittest.TestCase):
             self.assertTrue(V.verificar_contenedores(b.getvalue())['fallo']);self.assertEqual(http.call_count,1)
 
     @unittest.skipUnless('servidor' in sys.modules,'Ejecutar mediante pruebas.py para usar el servidor sin pesos')
-    def test_procesar_publica_y_cache(self):
+    def test_publicacion_y_cache_de_inventarios_anteriores(self):
         import servidor as S
-        b=io.BytesIO();Image.new('RGB',(20,20)).save(b,format='JPEG')
-        local={'predichas':[],'probabilidades':[],'gravedad':{}}
-        veri={'activa':True,'confirmadas':[{'key':'retiro_muebles','nombre':'Muebles','gravedad':2,'fuentes':['v1','v2']}],
-              'en_duda':[],'categorias_contexto':[],'descripcion':'Hay muebles.', 'verificadores':[]}
-        for result in [E.interpretar(respuesta([E.TIPOS[0],E.TIPOS[2]])),E.interpretar(respuesta()),E.revision(),E.revision(fallo=True)]:
-            with patch.object(S,'CONTENEDORES_ESPECIALISTA',True),patch.object(V,'disponible',return_value=True),patch.object(S,'_hay_cuota',return_value=True),patch.object(S,'clasificar_local',return_value=local),patch.object(V,'verificar',return_value=copy.deepcopy(veri)),patch.object(V,'verificar_contenedores',return_value=result),patch.object(S,'_calidad_segura',return_value=None):
-                internal=S.procesar(b.getvalue(),'','auto');public=S._publica(internal)
-                self.assertEqual(public['contenedores']['tipos'],result['tipos'])
-                self.assertEqual(public['problemas'][0]['key'],'retiro_muebles')
-                self.assertEqual(public['descripcion'],'Hay muebles.')
-                self.assertEqual(S._cacheable(internal),not result['fallo'])
-        with patch.object(S,'CONTENEDORES_ESPECIALISTA',True),patch.object(V,'disponible',return_value=True),patch.object(S,'clasificar_local',return_value=local),patch.object(V,'verificar_contenedores') as request,patch.object(S,'_calidad_segura',return_value=None):
-            internal=S.procesar(b.getvalue(),'','0');self.assertNotIn('contenedores',S._publica(internal));request.assert_not_called()
+        for result in [E.interpretar(respuesta([E.TIPOS[0], E.TIPOS[2]])), E.interpretar(respuesta()),
+                       E.revision(), E.revision(fallo=True)]:
+            internal = {'problemas': [{'key': 'retiro_muebles', 'nombre': 'Muebles', 'gravedad': 2,
+                                       'fuentes': ['v1', 'v2']}], 'descripcion': 'Hay muebles.',
+                        'detalle': {'verificacion': {'activa': True, 'inventario_contenedores': result}}}
+            public = S._publica(internal)
+            self.assertEqual(public['contenedores']['tipos'], result['tipos'])
+            self.assertEqual(public['problemas'][0]['key'], 'retiro_muebles')
+            self.assertEqual(public['descripcion'], 'Hay muebles.')
+            self.assertEqual(S._cacheable(internal), not result['fallo'])

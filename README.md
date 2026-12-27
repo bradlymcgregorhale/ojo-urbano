@@ -2,11 +2,11 @@
 
 Ojo Urbano es una API en Python que clasifica fotos de incidencias urbanas. Reconoce residuos en la vía pública, escombros, objetos voluminosos, contenedores y cestos, baches, veredas, vehículos, plagas, poda, volquetes y las demás categorías de [`categorias.json`](categorias.json), 46 en total.
 
-El clasificador local es un modelo de código abierto que entrenamos nosotros: embeddings de CLIP, DINOv2 y SigLIP2 con un cabezal de regresión logística multietiqueta, sobre miles de fotos callejeras etiquetadas a mano. Se ejecuta en el mismo equipo donde está instalada la API y no envía la foto a ningún servicio externo. Si configurás una clave de [OpenRouter](https://openrouter.ai), hasta tres modelos de visión revisan la misma imagen y la API cruza esas lecturas con el modelo local antes de publicar una categoría.
+Completo (prueba) es el único perfil de análisis. Las lecturas visuales y la decisión se hacen a través de OpenRouter. La clasificación no requiere descargar pesos. La detección de patentes y la separación de vehículos son funciones independientes.
 
 ## Arranque rápido
 
-Hace falta Python 3, un entorno virtual y varios GB libres en disco para los embeddings. Los modelos se descargan una sola vez.
+Hace falta Python 3 y un entorno virtual.
 
 ```bash
 git clone https://github.com/bradlymcgregorhale/ojo-urbano.git
@@ -17,13 +17,11 @@ pip install -r requirements.txt
 cp .env.example .env           # en Windows: copy .env.example .env
 ```
 
-Para obtener una clasificación completa, editá `.env` y cargá `OPENROUTER_API_KEY`. Sin esa clave el servidor arranca y ejecuta el modelo local, pero no publica categorías: `problemas` queda vacío porque falta la verificación.
+Cargá `OPENROUTER_API_KEY` y revisá `VERIFICADORES_PRUEBA` en `.env`. Si migrás una instalación anterior, copiá la lista de tres lectores de `.env.example` o usá tu lista de prueba. Las listas de los modos retirados no se heredan.
 
 ```bash
 python servidor.py
 ```
-
-La primera ejecución descarga CLIP, DINOv2 y SigLIP2. Tarda y necesita varios GB de disco y de RAM; en un equipo con poca memoria libre se nota.
 
 Cuando termine de cargar, abrí http://127.0.0.1:8080 y arrastrá una foto. La portada permite subir varias y descargar un CSV al finalizar.
 
@@ -39,7 +37,7 @@ O usar el cliente de ejemplo:
 python examples/ejemplo.py foto.jpg
 ```
 
-Una clasificación en Completo tarda entre 25 y 60 segundos; los otros modos, menos (ver [Modos de análisis](#modos-de-análisis)).
+Para varias fotos usá `POST /trabajos`. Conservá el identificador de cada trabajo para consultar el resultado sin volver a enviarlo.
 
 ## Estructura y pruebas
 
@@ -47,45 +45,17 @@ Las pruebas están en `tests/`, las herramientas manuales en `tools/` y el clien
 
 ## Qué pasa con una foto
 
-La API recibe la imagen y, si existe, el texto escrito por quien reporta en el campo `contexto`.
+La API valida la imagen, corrige su orientación y prepara la vista general y los recortes. El lector de consultas dirigidas revisa la escena y los retiros. Cuando hay indicios de contenedores revisa cada cuerpo por separado. El lector de decisión recibe la imagen, las observaciones y el contexto vecinal. Puede detectar algo que faltaba en las primeras lecturas.
 
-El modelo local procesa la foto en el mismo equipo donde está instalada la API. Combina embeddings de CLIP, DINOv2 y SigLIP2 con un clasificador multietiqueta de regresión logística, entrenado con miles de fotos callejeras etiquetadas a mano. También estima una gravedad de 1 a 5.
+Las dudas sobre el color o el tipo de carga pueden activar otra lectura con sombras aclaradas. Para cambiar entre reciclables y húmedos hace falta respaldo en la foto original. El daño de un contenedor necesita otra lectura que lo confirme si el vecino no lo menciona. Los indicios de escombros, un puesto callejero o un voluminoso pueden motivar una revisión específica.
 
-Si configuraste OpenRouter, uno, dos o tres modelos de visión según el modo (según las listas de `.env`) evalúan la misma imagen con una rúbrica por categoría. La confirmación visual necesita al menos dos fuentes. La aceptación contextual de escombros, explicada abajo, es una excepción. El modelo local participa como una fuente y sus puntuaciones aparecen por separado en `modelo_local`.
+En una foto oscura, dos lecturas pueden coincidir en que el recipiente es negro. Si hay un matiz verde junto a la banda reflectante y más arriba, pero no en el blanco de la banda, se puede usar una consulta de `prueba_tipos` para revisar el color. El cambio a reciclables exige un solo contenedor y la confirmación de que el matiz está en el cuerpo y se ve la ranura o el símbolo de reciclaje. La revisión conserva los servicios y se omite si no alcanza el saldo. Si falla sólo esta consulta, el análisis queda parcial con `solo_revision_color_pendiente`. Bacollab conserva los pedidos confirmados y el costo pendiente sigue sin conciliar.
 
-Una detección sostenida por una sola fuente aparece en `posibles`. DeepSeek actúa como árbitro de texto cuando hay desacuerdos y deja el motivo en la respuesta. Por defecto no convierte una detección aislada en problema confirmado, porque las mediciones no mostraron una mejora.
-
-El contexto también participa en la decisión. Si la foto no muestra lo que la persona describió, el reclamo se arma a partir del texto y los hallazgos visuales pasan a `descartados_por_foto`. Sin contexto, se informa lo que aparece en la imagen.
-
-Escombros tiene una excepción a ese ruteo textual: la foto debe mostrar bolsas chicas o material suelto en espacio público. Una afirmación del vecino puede aclarar el contenido oculto, pero no habilita un retiro dentro de propiedad privada ni de bolsones grandes de obra.
-
-Hay categorías que el modelo local no conoce, entre ellas `vehiculo_mal_estacionado` y `columna_poste_cable`. En esos casos la detección depende de los modelos de visión y necesita coincidencia entre dos fuentes.
+La clasificación no carga pesos locales ni usa puntajes de entrenamientos anteriores. Sin clave, con `verificar=0` o al agotarse la cuota diaria, la API devuelve `sin_verificacion` y no confirma categorías. Un fallo de lectura deja el análisis parcial y no se guarda en caché.
 
 ## Modos de análisis
 
-Cada foto se analiza en uno de tres modos. Se elige por foto, con el campo `modo` del formulario o con el selector de la portada, y define cuántos lectores externos miran la imagen, qué comprobaciones se hacen y cuánto cuesta. El modelo local participa en los tres y la regla de dos fuentes para confirmar una categoría no cambia.
-
-| | Económico (`bajo`) | Equilibrado (`medio`) | Completo (`alto`) |
-|---|---|---|---|
-| Lectores de visión | 1 | 2 | 3 |
-| Árbitro de texto | no | sí | sí; puede ver la foto con `ARBITRO_VE_FOTO` |
-| Especialista de contenedores | no | no | sí, con `CONTENEDORES_ESPECIALISTA=1` |
-| Lectura de patente, relación con el contenedor, subtipo y postes | no | sí | sí |
-| Alcance de escombros | no | sí | sí |
-| Ámbito, calidad y encuadre | no se evalúan | los dos lectores tienen que coincidir | ámbito por unanimidad; calidad y encuadre por mayoría |
-| Comparación de prioridad | no | no | sí, si los lectores no coinciden |
-| Costo observado por foto | USD 0,003 a 0,007 | USD 0,006 a 0,008 | USD 0,015 a 0,05 |
-
-Completo es el modo por defecto y el único que recorre todas las etapas. Tarda entre 25 y 60 segundos por foto. Es el que conviene para publicar un resultado o para corroborar lo que otro modo dejó pendiente.
-
-Equilibrado usa dos lectores y el árbitro de texto. Puede confirmar categorías con la misma regla de dos fuentes, pero no tiene especialista de contenedores ni comparación de prioridad, y las comprobaciones de calidad y encuadre necesitan que los dos lectores coincidan.
-
-Económico usa un solo lector y ninguna etapa que exija dos. Como una categoría se confirma con dos fuentes y el modelo local solo cuenta cuando supera su umbral, casi todo lo que ve ese lector queda en `posibles`. Por eso su respuesta trae una `conclusion` con `estado: "preliminar"` cuando hay indicios sin corroborar: describe qué vio el lector y pide corroboración, sin publicarlo como problema confirmado. Sirve como filtro barato antes de un análisis en Completo, o para revisar a mano.
-
-En `.env.example` están las opciones de OpenRouter. Las revisiones dirigidas de Completo usan los lectores del modo si no se define su lista. Para fijar otra lista, usá `VERIFICADORES_RESIDUOS`, `VERIFICADORES_CUBIERTA`, `VERIFICADORES_CORDON`, `VERIFICADORES_VEREDA`, `VERIFICADORES_FRAGMENTOS` o `VERIFICADORES_PRESENCIA_CONTENEDOR`. Configurá `ARBITRO`, `PRIORIDAD_COMPARACION_MODELO`, `MODELO_CONTENEDORES` y `LECTORES_CHAPA` para las consultas correspondientes.
-
-Las comprobaciones que un modo no ejecuta aparecen en `analisis_limitaciones` (`modo_reducido`, `especialista_desactivado`, `corroboracion_insuficiente`) y las categorías que quedaron sin corroborar por esa omisión pasan a `posibles`; no se bajan los requisitos de evidencia para compensar. Cada respuesta lleva `modo` y `modo_version`, y la caché distingue los modos entre sí. Los lectores de cada modo se configuran con `VERIFICADORES_BAJO`, `VERIFICADORES_MEDIO` y `VERIFICADORES_ALTO`; un modo sin lista válida figura como no disponible en `GET /salud`.
-
+`prueba` es el único modo que publica `GET /salud`. Omitir `modo` o enviar `bajo`, `medio` o `alto` da el mismo resultado que enviar `prueba`. Los nombres anteriores son alias de compatibilidad. También usan el costo y la caché de `prueba`. Los pedidos de vehículos y las comparaciones conservan sus propias preguntas y límites.
 La página de carga abre en Completo (prueba). También podés enviar `modo=prueba` a `/clasificar` y `/trabajos`. Si mandás un comentario, el pedido queda en `categorias_contexto` y la foto se clasifica por su evidencia visual. El modo devuelve la suma de los cargos informados en `costo_api`. Si algún intento no informa el importe, `costo_api_completo` es `false` y el total queda pendiente de conciliación. Configurá `VERIFICADORES_PRUEBA` con tres lectores distintos en este orden: decisión, consultas dirigidas y segundo lector para el alcance de escombros.
 
 Para conciliar los cargos de Completo (prueba), `consumo_api.pedido` identifica el pedido y `consumo_api.intentos` informa cuántas consultas hizo, aunque alguna haya fallado. `/trabajos` devuelve el identificador al encolar la foto. El total de intentos queda en `null` mientras el trabajo no tenga resultado. Si la respuesta viene de caché, el pedido informa cero intentos y `consumo_api.origen_cache` identifica el análisis cuyo resultado y costo histórico se muestran.
@@ -94,11 +64,11 @@ Para conciliar los cargos de Completo (prueba), `consumo_api.pedido` identifica 
 
 Para evaluar Completo (prueba) con un límite de admisión de USD 0,01, configurá `PRUEBA_RESERVAS_USD` como un objeto JSON con un importe máximo estimado por consulta para cada etapa. Incluí `prueba_decision`, `prueba_inicio`, `prueba_retiros`, `prueba_contenedores`, `prueba_tipos`, `prueba_alcance`, `rama_desprendida` y `leer_chapa`. Usá importes positivos medidos para los modelos y las solicitudes de la evaluación. Para una etapa con varios lectores, usá el mayor importe por consulta observado en ese grupo. Decisión, inicio y retiros tienen que caber juntos en el centavo. Un objeto incompleto o inválido deshabilita el modo. Al cambiar las reservas, cambia `modo_version`.
 
-La reserva opcional `prueba_venta` permite revisar una foto sin hallazgos cuando el modelo local detecta indicios de un puesto callejero. El lector de decisión vuelve a mirar la foto y dos detalles para distinguir la mercadería que se ofrece en la calle de una vidriera o de pertenencias. La revisión usa el saldo que queda después de las lecturas principales.
+La reserva opcional `prueba_venta` permite revisar una foto sin hallazgos cuando las primeras lecturas detectan indicios de un puesto callejero. El lector de decisión vuelve a mirar la foto y dos detalles para distinguir la mercadería que se ofrece en la calle de una vidriera o de pertenencias. La revisión usa el saldo que queda después de las lecturas principales.
 
 En Completo (prueba), el lector vuelve a mirar la foto si hay dudas sobre el contenido de las bolsas o si dos lecturas ubican una pila en la vía pública y falta identificar el material. Una dirección con altura en el comentario permite la misma revisión. Si el vecino pide un retiro, se evalúa ese pedido con la foto.
 
-La lectura de retiros tiene hasta 2.100 tokens de salida si el modelo local da al menos 0,50 a recolección y a escombros, o si escombros alcanza 0,98 y `escombros_mixtos` llega a 0,95. Si la decisión general atribuye las bolsas a recolección, se revisa la carga. Para cambiar esa decisión sin otra lectura que confirme la pila, hacen falta al menos dos bolsas, incluso si están a medio llenar. Con `PRUEBA_RESERVAS_USD`, el límite se mantiene en 1.400 tokens y la revisión de carga requiere una reserva de `prueba_carga` y saldo suficiente.
+La lectura de retiros admite hasta 2.100 tokens de salida. Con `PRUEBA_RESERVAS_USD` el límite se mantiene en 1.400 tokens y la revisión de carga requiere una reserva de `prueba_carga` y saldo suficiente.
 
 En Completo (prueba) sin reservas, cuando las bolsas ya figuran para recolección, el lector revisa la foto entera con hasta 1.600 píxeles en el lado mayor. En la misma consulta distingue la pila de obra de los residuos que están aparte. Una botella aislada o unos restos sueltos junto a la pila no justifican un segundo retiro.
 
@@ -114,43 +84,13 @@ El flujo guarda saldo para la decisión mientras corre las lecturas previas. Ant
 
 En una evaluación, enviá una vez cada foto y esperá el resultado del mismo trabajo. Si falta conciliar un intento, guardá su estado antes de volver a enviarla. Sumá los cargos de todos los intentos de esa foto con [el informe de conciliación](eval/vision/README.md#conciliación-del-costo-facturado).
 
-## Dónde ayuda el modelo local
-
-Su aporte más claro está en la identificación de contenedores. Detecta si hay uno y distingue entre húmedos de carga lateral, húmedos de carga bilateral y secos. En las fotos etiquetadas, la presencia y el tipo alcanzan F1 0,97.
-
-Los modelos de visión confunden seguido los contenedores laterales con los bilaterales. El modelo local ayuda a desempatar y, ante un desacuerdo fuerte, puede corregir incluso un voto unánime equivocado. También reduce falsos contenedores, como una bolsa verde interpretada como uno de secos junto a un contenedor real.
-
-Si dos verificadores ven un contenedor verde y uno solo lo clasifica como húmedos, el modelo local puede precisar la pregunta de seguimiento: se busca un contenedor de húmedos físicamente separado del verde. Esto requiere un puntaje local de secos de al menos 0,95, uno de húmedos de hasta 0,05 y una diferencia de al menos 0,95. Si algún verificador ya vio ambos tipos, se conserva la pregunta habitual. El puntaje no descarta el contenedor: los otros verificadores tienen que revisar la foto. Se usa la misma llamada de seguimiento, sin agregar otra pasada.
-
-La tarjeta muestra el tipo de contenedor detectado antes de la descripción. Si se confirman varios tipos, los enumera; las presencias sin confirmar quedan en el detalle.
-
-El estado del contenedor, por ejemplo si está lleno, roto o tiene la tapa trabada, queda principalmente a cargo de los modelos de visión. "Lleno/desbordado" es el punto con menor precisión.
-
-El otro caso importante es el de los escombros embolsados, en especial bolsas de cascote fotografiadas de noche y sin material visible. En una prueba con 7 modelos de visión no hubo detecciones. El modelo local sí pudo separarlas de las bolsas de basura.
-
-Cuando el modelo local tiene suficiente confianza y los verificadores ya confirmaron una pila como `recoleccion` o `retiro_muebles`, la API puede promover `retiro_escombros` con `reclasificado_por: "modelo_local"`. Un puntaje local cercano a cero se toma como señal para reentrenar, no para cambiar el prompt. Esta fusión se desactiva con `FUSION_ESCOMBROS=0`.
-
-Después de la fusión y del ruteo textual, `politica_escombros.py` aplica una revisión de alcance. Se activa cuando ya hay una categoría candidata, el puntaje local de escombros llega a 0,70 o el texto menciona escombros, cascotes o restos de obra. Consulta a los verificadores con un prompt corto, sin votos anteriores ni puntajes locales. Hace falta que al menos dos modelos distintos vean una presentación y ubicación elegibles, sin una respuesta que las contradiga. Las bolsas chicas al lado de un bolsón se evalúan por separado.
-
-Si una revisión completa discrepa sobre el material visible de una pila pública y la recolección ya tenía dos fuentes visuales, esa recolección puede conservarse en `posibles`, sin confirmar ninguno de los servicios. `verificacion_escombros.requiere_revision: true` identifica este conflicto y la página pide revisar el tipo de residuos. No habilita retiros automáticos ni evita las exclusiones por bolsas opacas, ubicación privada o bolsones de obra.
-
-También se conserva `retiro_escombros` como posible cuando el local puntúa al menos 0,95 y una revisión externa describe material de obra visible en bolsas parcialmente cerradas, mientras las demás no logran distinguirlo. La revisión debe estar completa, coincidir en ubicación pública y bolsas chicas, y no contener material incompatible ni afirmaciones del vecino. Una sola observación no confirma el retiro. Si no hay basura independiente corroborada, la recolección de esas bolsas también queda pendiente. El diagnóstico informa `escombros_visibles_sin_corroborar` y, cuando corresponde, `recoleccion_pendiente_por_material`, conservando las observaciones originales.
-
-Si el vecino afirma que las bolsas contienen escombros y la foto es compatible, puede aceptarse ese dato. No alcanza una pregunta, una suposición, una negación ni una orden de clasificación. Ver cartón en una bolsa tampoco revela el contenido de las demás. Cuando el material sigue oculto, el resultado lleva `origen: "contexto_vecinal"`, una fuente y `confianza: "baja"`; los votos originales siguen disponibles en `modelos`. Una afirmación falsa sobre bolsas opacas puede pasar este control. El sistema no puede comprobar su contenido desde la foto.
-
-Un caso de alcance privado, limitado a bolsones grandes o indeterminado no puede aceptarse otra vez por la fusión local ni por el texto. La misma pila tampoco se reasigna a recolección común, muebles o poda. Se conservan otros residuos públicos sólo si la revisión los identifica aparte. Un fallo de la revisión impide guardar la respuesta en caché.
-
-El código de veredas `154014` corresponde a otro reclamo: restos o vallados abandonados por obras de empresas de servicios públicos que dificultan el paso. Si aparece como alternativa, una revisión corta del texto comprueba esas condiciones. "Escombros de una refacción" no alcanza. Un reclamo genuino por esa obra se conserva aunque haya un bolsón excluido del retiro de higiene; una sugerencia sin respaldo queda fuera de `problemas` y `categorias_contexto`.
-
-Las veredas, los vehículos, la ocupación, las plagas y la luminaria dependen principalmente de los modelos de visión.
-
 ## Tecnología
 
 El servicio está escrito en Python.
 
 - FastAPI y uvicorn exponen la API desde `servidor.py`. La página de demostración está embebida en ese archivo, sin una interfaz separada.
-- `model.joblib` contiene el modelo local: embeddings de CLIP, DINOv2 y SigLIP2, un scaler, un OneVsRest de regresión logística y un regresor de gravedad. Se ejecuta en CPU con PyTorch, transformers, sentence-transformers, scikit-learn, joblib y Pillow.
-- `verificador.py` hace las llamadas a OpenRouter. Los modelos de visión trabajan en paralelo. DeepSeek interviene como árbitro de texto porque sus modelos en OpenRouter no aceptan imágenes.
+- `prueba_completo.py` organiza las lecturas visuales. `verificador.py` gestiona transporte y consumo.
+- OpenCV distingue una boca de carga moldeada de una posible rotura. El OCR de patentes y Mask R-CNN para `/vehiculo/lote` conservan sus dependencias.
 - Los criterios por categoría y las pasadas dirigidas están en [`prompts/`](prompts/README.md), junto con las instrucciones del árbitro y del análisis de texto.
 - [`categorias.json`](categorias.json) contiene las 46 categorías propias. [`prestaciones.json`](prestaciones.json) contiene el catálogo completo de la Ciudad usado para interpretar el texto del vecino.
 
@@ -171,14 +111,12 @@ Recibe `multipart/form-data` con estos campos:
 
 - `file`: la foto.
 - `contexto`: texto opcional de hasta 2000 caracteres. Lo que pasa de ese tope se recorta; el pedido no falla.
-- `modo`: `bajo` (Económico), `medio` (Equilibrado), `alto` (Completo) o `prueba` (Completo de prueba). Se envía como campo del formulario; si lo omitís, se usa `alto`. Qué hace cada uno está en [Modos de análisis](#modos-de-análisis).
+- `modo` es opcional. El resultado siempre informa `prueba`. Se aceptan los nombres anteriores como alias.
 - `verificar`: `auto`, `1` o `0`. El valor por defecto es `auto`, que verifica cuando hay una clave configurada. `1` fuerza la verificación y `0` devuelve una respuesta degradada, sin clasificación.
 
 Los modelos usan `contexto` para interpretar la imagen y decidir si respalda lo que se describió. La API nunca devuelve ese texto porque puede contener nombres o patentes.
 
-Un `modo` vacío, desconocido o enviado en la URL devuelve `422`. Un modo conocido
-pero no configurado devuelve `503`, incluso con `verificar=0`. No se sustituye
-por otro modo. Si el formulario repite el campo escalar, se toma el último;
+Un `modo` vacío, desconocido o enviado en la URL devuelve `422`. Si falta la configuración de `VERIFICADORES_PRUEBA` o es inválida, la API devuelve `503`. Si el formulario repite el campo escalar, se toma el último.
 `modo[]` y los archivos enviados como `modo` se rechazan.
 
 Cada resultado incluye `modo`, `modo_version`, `analisis_estado` y
@@ -189,61 +127,35 @@ para ese modo; no garantiza que todas las categorías estén confirmadas.
 explican las omisiones o la falta de corroboración. Los trabajos conservan
 su modo y versión desde la creación, también al consultar un error.
 
-La caché distingue foto, contexto normalizado, `verificar`, modo y versión de
-la configuración. Los resultados parciales de Económico y Equilibrado no se
-guardan; Completo conserva su política de caché. Un resultado reutilizado conserva los
-tokens y el costo del análisis original.
+La caché distingue foto, contexto normalizado, `verificar` y versión de la configuración. Los alias comparten la misma entrada. Cuando el resultado viene de caché, conserva los tokens y el costo originales y `consumo_api.intentos` vale cero.
 
 ```bash
 curl -s -F "file=@foto.jpg" -F "contexto=vidrios rotos en la vereda" http://127.0.0.1:8080/clasificar
 ```
 
-Ejemplo de respuesta:
+Ejemplo parcial de un resultado con una incidencia confirmada:
 
 ```json
 {
-  "version": "10",
+  "version": "13",
+  "modo": "prueba",
+  "analisis_estado": "completo",
   "hay_problema": true,
   "hay_reclamo": true,
-  "gravedad_maxima": 3,
   "problemas": [
-    { "key": "recoleccion", "nombre": "Recolección de residuos", "gravedad": 3,
-      "fuentes": 3 }
+    { "key": "recoleccion", "nombre": "Recolección de residuos", "gravedad": null, "fuentes": 1 }
   ],
-  "descripcion": "Bolsas de residuos y cajas de cartón acumuladas en la vereda junto a un contenedor negro de húmedos.",
-  "categorias_contexto": [
-    { "key": "desratizacion", "nombre": "Desratización / control de plagas en la vía pública",
-      "respaldo_visual": "neutral", "fuentes": 2, "de": 3 }
-  ],
-  "foto_valida": null,
-  "foto_valida_estado": "sin_contexto",
-  "descartados_por_foto": [],
-  "posibles": [
-    { "key": "reparacion_cesto", "nombre": "Reparación de cesto papelero", "gravedad": 2,
-      "fuentes": 1, "origen": "foto",
-      "arbitro": "rechazar", "motivo": "Sin evidencia visual suficiente: las demás descripciones no mencionan ningún cesto." }
-  ],
-  "elementos_detectados": [
-    { "key": "contenedor_humedos_lateral", "nombre": "Contenedor de húmedos, carga lateral" }
-  ],
-  "en_duda": [],
-  "verificacion_activa": true,
-  "modelos": [
-    { "modelo": "openai/gpt-5-mini", "ok": true, "sin_problema": false, "foto_corresponde": null,
-      "categorias": [ { "key": "recoleccion", "gravedad": 3, "evidencia": "bolsas y cajas fuera del contenedor" } ],
-      "descripcion": "..." }
-  ]
+  "posibles": [],
+  "elementos_detectados": [],
+  "categorias_contexto": []
 }
 ```
-
 ### Campos de la respuesta
 
 - `hay_problema` indica que hay por lo menos un problema confirmado. Siempre cumple `hay_problema == bool(problemas)`. `gravedad_maxima` resume solamente esas entradas.
 - `hay_reclamo` indica que hay algo para tramitar, esté confirmado por la foto o no. Siempre cumple `hay_reclamo == bool(problemas or categorias_contexto)`. Puede ser `true` mientras `hay_problema` es `false` si el texto pide algo que la foto no confirma.
-- `problemas` contiene lo que se reporta, con gravedad de 1 a 5 y la cantidad de `fuentes`. La confirmación visual requiere al menos 2 fuentes; el retiro de escombros basado en testimonio puede tener una sola, identificada como contexto. El clasificador local cuenta para el consenso. Sus detecciones aisladas no se convierten en incidencias publicadas.
-- Una entrada de `problemas` puede traer `codigo`, correspondiente a una prestación del catálogo de la Ciudad, en lugar de `key`. Para aceptar ambos formatos usá `p.get("key") or p.get("codigo")`.
-- Cada problema incluye `confianza`: `alta` con 3 o más fuentes y `media` con 2. La aceptación de escombros basada en contenido informado por el vecino usa una fuente y confianza `baja`. El campo superior `predominante` contiene la clave del problema de mayor gravedad. Si hay empate, elige el que tenga más fuentes. Vale `null` cuando no hay uno.
-- `verificacion_escombros`, cuando aparece, informa `estado`, `motivo`, `basado_en_contexto` y `requiere_nueva_foto`. Su estado `apto` significa que la ubicación y presentación sirven para el retiro, no que el material esté confirmado. Para decidir qué reclamo se acepta, usá `problemas`. Una contradicción de contenido puede requerir aclaración aunque `requiere_nueva_foto` sea `false`.
+- `problemas` contiene las incidencias confirmadas. Una decisión visual puede tener una sola fuente. `fuentes` es un conteo. La gravedad puede ser `null`.
+- `verificacion_escombros` puede informar un mínimo de bolsas, si el conteo está completo y cuántas fuentes lo respaldan.
 - `patente` puede aparecer en escenas de `vehiculo_mal_estacionado` o `vehiculo_abandonado`. Acepta formatos argentinos como `AB123CD` y `ABC123`. Cada recorte necesita dos lecturas iguales y ninguna válida distinta. Si la misma foto confirma ambas incidencias, los lectores ven también la escena con la chapa marcada y deben coincidir en que pertenece al vehículo protagonista. Para comparar las patentes, la API revisa todos los recortes que alcanzan el ancho mínimo y publica la chapa en las dos cuando sólo corrobora una patente. Completo (prueba) usa los mismos lectores de recortes que `/vehiculo`. Si hay varios recortes, la patente queda vacía cuando falta presupuesto para revisar alguno o falla una consulta. Los demás modos también pueden releer la foto entera para una sola incidencia si el detector no está disponible.
 - `bolsas` aparece solo en un `retiro_escombros` confirmado. Acepta valores de 1 a 15 y `null`. Completo (prueba) también devuelve `0` cuando dos lecturas coinciden en que sólo hay material suelto. `verificacion_escombros` informa `bolsas_minimo` y `bolsas_recuento_completo`. Si el total queda abierto, se informa el mínimo visible y `bolsas` queda en `null`. En Completo (prueba), si la revisión de carga separa los sacos de obra de otros residuos y cuenta menos sacos que el mínimo anterior, se informa el mínimo de esa pila con una sola fuente. La cantidad exacta queda sin confirmar. En Completo (prueba), un total mayor a 15 se conserva en el resumen y `bolsas` queda en `null`. En Completo, cuando falta un mínimo corroborado en alcance, se conserva el recuento de los lectores que votaron escombros y el desempate del árbitro. En `posibles` y `descartados_por_foto` no viaja.
 - `retiro_muebles` abarca muebles, electrodomésticos, tapas de telgopor y otros objetos voluminosos descartados. Los elementos instalados o en uso quedan fuera del retiro. Escombros y poda tienen sus propios servicios.
@@ -253,16 +165,17 @@ Ejemplo de respuesta:
 - `foto_valida_estado` explica ese resultado. `corresponde` y `no_corresponde` acompañan a `true` y `false`. Con `null` puede valer `sin_contexto`, `empate`, `sin_opinion` o `no_evaluado`. Solo `no_corresponde` descarta los hallazgos visuales.
 - `posibles` reúne detecciones no confirmadas y siempre está presente. `origen` puede ser `foto`, `foto_no_relacionada` o `contexto_vecinal`.
 - `descartados_por_foto` contiene lo que mostraba una imagen marcada con `foto_valida: false`. Esas entradas no se reportan y traen `motivo_descarte`.
-- `descripcion` resume la escena. La escribe el árbitro cuando interviene; de lo contrario se usa la descripción del verificador que más coincide con el resultado. Sin verificación vale `null`.
+- `descripcion` resume las incidencias que se publican.
 - `categorias_contexto` contiene lo que describe el texto y la foto no confirma. No modifica `gravedad_maxima` ni `hay_problema`, pero sí puede hacer que `hay_reclamo` sea `true`. Cada entrada trae `respaldo_visual`, con valor `compatible`, `neutral` o `contradice`. Un reclamo ajeno a las 46 categorías puede mapear a una prestación de [`prestaciones.json`](prestaciones.json), que usa `codigo` en lugar de `key`.
 - En Completo (prueba), si sólo falla la revisión de una rama, el análisis queda parcial. Un pedido independiente de poda, arbolado u obstrucción conserva los servicios confirmados, por ejemplo retirar un colchón y reparar la vereda.
 - `elementos_detectados` enumera los contenedores visibles aunque no tengan problemas.
-- `en_duda` contiene categorías con una fuente que el árbitro no resolvió. Las detecciones aisladas normalmente aparecen en `posibles`. La excepción son las claves de presencia `contenedor_*`: no pasan por el árbitro ni por `posibles`. Con una fuente quedan en `en_duda`; con dos pasan a `elementos_detectados`.
+- `en_duda` contiene las claves con evidencia insuficiente.
 - `calidad_foto` informa `lado_menor`, `nitidez`, `luminancia` y `definicion`, que puede ser `buena` o `limitada`. No filtra resultados ni cambia decisiones. Sobre 200 fotos etiquetadas por personas, la calidad global no predijo los errores.
-- `modelos` contiene la salida de cada modelo de visión. El clasificador local no aparece ahí.
-- `modelo_local`, cuando se ejecutó, contiene `probabilidades` con clave, nombre y `score`, además de `umbral` y `revision_material`. El nombre histórico del campo no implica probabilidades calibradas: son puntuaciones del clasificador, separadas del veredicto. La interfaz las muestra en "Más detalle". No se publican el contexto ni los demás datos internos.
+- `modelos` conserva la lectura del responsable de la decisión. Cuando la revisión nocturna corrige el tipo, el original queda marcado con `anulada_por` y se incluye la lectura que lo corrigió. `modelo_local` ya no se devuelve.
 
-### Respuestas de revisión de materiales
+### Respuestas históricas de revisión de materiales
+
+Los detalles que siguen corresponden a resultados guardados de los perfiles anteriores.
 
 Cuando se ejecuta `alcance_escombros`, `verificacion_escombros` incluye el
 diagnóstico con `detalle_version: 1`. Está disponible en `/clasificar` y en
@@ -366,16 +279,7 @@ análisis original; esta lista de revisores no desglosa todas sus llamadas.
 `rechazada` (foto rechazada por ámbito o calidad), `preliminar` o `sin_indicios`;
 `categorias` lista `key` y `nombre`; `texto` es la frase que muestra la tarjeta.
 
-`preliminar` solo aparece en un modo sin árbitro (Económico) cuando no hay
-problemas confirmados y quedan `posibles` de origen foto sin veredicto. Ahí
-`requiere_revision` vale `true`, la descripción pasa a "Lectura preliminar: se
-detectaron indicios de ... Requieren corroboración." y la tarjeta titula
-"Lectura preliminar: requiere corroboración". `hay_problema` sigue en `false`:
-un voto único no confirma nada; describe lo que vio el lector para que una
-persona o un análisis en Completo lo corrobore. En Equilibrado y Completo los
-`posibles` ya pasaron por el árbitro y la conclusión es `confirmada` o
-`sin_indicios`. El CSV exporta `conclusion_estado`.
-
+`preliminar` corresponde a respuestas guardadas del antiguo modo Económico. El CSV exporta `conclusion_estado`.
 ### Consumo de tokens por foto
 
 La respuesta de análisis incluye `tokens_api`, la suma de `usage.total_tokens`
@@ -427,7 +331,7 @@ y lo registra en su historial de solicitudes. En la API, los fallos se
 reflejan en `analisis_estado` y `analisis_limitaciones`; no equivalen a que la
 foto esté libre de problemas.
 
-### Inventario especializado de contenedores
+### Inventario especializado de contenedores en respuestas anteriores
 
 `CONTENEDORES_ESPECIALISTA=1` y `MODELO_CONTENEDORES` activan una pasada para identificar secos,
 húmedos de carga lateral y húmedos de carga bilateral. Usa la misma foto
@@ -594,7 +498,7 @@ Un valor `null` o un estado indeterminado no significa ausencia. Las evaluacione
 
 ### `POST /vehiculo/lote`
 
-Recibe `multipart/form-data` con `foto_1` a `foto_8`, `contexto` y `modo`. Cada foto lleva su propio nombre de campo. Separa cada vehículo por su silueta, lee las chapas y le pide a dos lectores que miren todas las fotos juntas, con los vehículos numerados, para decir cuáles son el mismo. Los lectores salen de `LECTORES_LOTE`; sin esa variable son los dos primeros de `VERIFICADORES`.
+Recibe `multipart/form-data` con `foto_1` a `foto_8`, `contexto` y `modo`. Cada foto lleva su propio nombre de campo. Separa cada vehículo por su silueta, lee las chapas y le pide a dos lectores que miren todas las fotos juntas, con los vehículos numerados, para decir cuáles son el mismo. Se usan los dos primeros lectores de `VERIFICADORES_PRUEBA`.
 
 Devuelve `vehiculos`: uno por patente corroborada y uno, con `patente: null`, por cada vehículo denunciado cuya chapa nadie pudo leer. Cada uno trae `patente`, `tipo`, `color`, `reportado`, `infracciones`, `contenedor`, `personas_visibles`, `conductor_adentro` y `fotos`. Cada foto trae `foto` (índice del envío), `imagen` (JPEG en base64, con los demás vehículos y chapas desenfocados), `chapa_visible` y `recorte_chapa`. `dudoso` avisa que una foto se atribuyó con un solo lector.
 
@@ -697,45 +601,7 @@ no publica fotos, revisiones ni resultados en el repositorio.
 
 ### Contexto y foto
 
-| Situación | Resultado |
-|---|---|
-| Hay contexto y la foto lo respalda | Se reporta lo de la foto. `foto_valida: true` |
-| Hay contexto y la foto no lo respalda | Se reporta lo que pidió el vecino. Lo de la foto pasa a `descartados_por_foto`. `foto_valida: false` |
-| Hay contexto y no mapea a nada del catálogo | `hay_problema: false`. No se inventa un reporte |
-| No hay contexto | Se reporta lo de la foto. `foto_valida: null` |
-
-Cuando el texto es ambiguo, la API elige la categoría genérica. Por ejemplo, "mi cuadra está llena de basura" corresponde a `recoleccion`, no a `retiro_muebles` ni a `retiro_escombros`.
-
-### Detecciones de una sola fuente
-
-Por defecto, el árbitro no confirma lo que vio una sola fuente. Esas detecciones aparecen en `posibles`. En una prueba con cuatro modelos de árbitro, solo 2 de 21 confirmaciones fueron rescates correctos. `ARBITRO_CONFIRMA=1` recupera el comportamiento anterior.
-
-### Presencia de contenedores
-
-Publicar un contenedor que no existe es un error costoso, por lo que la API aplica dos vetos de presencia mediante revisiones dirigidas y decisión por mayoría.
-
-El veto general se aplica cuando los verificadores confirman un contenedor pero el clasificador local da valores mínimos para todas las claves de contenedor. Si la revisión dirigida concluye que no hay ninguno, la presencia baja a `en_duda`. Para esta decisión, un contenedor municipal es ancho, de unos dos metros. Un tacho angosto y vertical no cuenta como tal.
-
-El segundo veto revisa una clave concreta cuando un objeto junto a un contenedor real fue interpretado como otro contenedor. Se aplica a `contenedor_secos` y al bilateral, donde el clasificador local es un detector confiable. No se aplica al lateral porque es el tipo más común y el que el modelo local más omite. Cuando este veto se activa, la descripción pierde solamente las frases referidas al contenedor descartado.
-
-Con `revision_contenedores: "contenedores-preservacion-20260906"`, una discrepancia local fuerte puede abrir una revisión de color: secos al menos `0.99`, ambos húmedos como máximo `0.01` y tres lecturas completas e independientes, de las cuales al menos dos identifican el mismo tipo húmedo y ninguna identifica otro tipo. Omitir el tipo no equivale a negar el contenedor. Para cambiarlo a secos, al menos dos revisores deben describir verde explícitamente, sin votos de ausencia ni errores. Después se comprueba que no haya otro contenedor húmedo físicamente separado. La descripción se ajusta al tipo confirmado y las lecturas originales siguen disponibles en el detalle.
-
-### Fusión de escombros embolsados
-
-Esta fusión solo se activa con la verificación activa. Tiene un nivel confiado, con puntaje interno mayor o igual a `0.95` y puntaje local de recolección menor o igual a `0.2`, y uno de rescate, con valores de `0.70` y `0.1`.
-
-En ambos niveles debe existir otra pila confirmada. Una poda confirmada bloquea la fusión. También la bloquea el rechazo dirigido de un verificador que indique que no son escombros, salvo en el nivel confiado cuando la corroboración viene solamente de `retiro_muebles`.
-
-Los pesos con `revision_material: "escombros-preservacion-20260906"` permiten además una escena mixta cuando escombros y recolección puntúan al menos `0.95`, un clasificador auxiliar de material también alcanza `0.95` y los verificadores ya confirmaron recolección. Se conservan ambos servicios; poda, rechazo dirigido y exclusiones de alcance siguen bloqueando la promoción. Los pesos anteriores no habilitan esta ruta.
-
-El ajuste parte de los pesos originales y conserva sus puntuaciones sobre fotos de referencia, salvo las correcciones revisadas. Cambia los dos cabezales plegados a escombros y los tres tipos de contenedor; conserva el scaler, la gravedad y los demás cabezales. El auxiliar usa todas las etiquetas de `photo_tags`: una etiqueta principal de recolección no excluye una segunda etiqueta de escombros.
-
-Una respuesta que confirma la existencia de un saco de cemento no demuestra basura común aparte. Tampoco se descarta el cartón por aparecer junto a un mueble: dos respuestas abiertas que identifican cartón separado en el piso pueden corroborar la recolección sin duplicar el voluminoso. La descripción final no puede negar escombros confirmados.
-
-Si la fusión se activa y `recoleccion` estaba confirmada con un puntaje local bajo, esa entrada pasa a `posibles`.
-
-Las variables relacionadas son `FUSION_ESCOMBROS`, `FUSION_ESCOMBROS_UMBRAL`, `FUSION_ESCOMBROS_RECO_BAJA`, `FUSION_ESCOMBROS_UMBRAL_RESCATE` y `FUSION_ESCOMBROS_RECO_RESCATE`.
-
+El texto del vecino se evalúa por pedido. Basta un pedido compatible para que `foto_valida` sea `true`. Si todos los pedidos contradicen la foto, vale `false` y los hallazgos pasan a `descartados_por_foto`. Sin evidencia suficiente queda en `null`.
 ## Trabajos asíncronos
 
 ### `POST /trabajos` y `GET /trabajos/{id}`
@@ -777,22 +643,15 @@ La portada, disponible en `GET /`, usa esta vía.
 
 ### `GET /salud`
 
-Devuelve el estado del servicio: las clases del modelo, si la verificación está activa y qué modelos usa.
+`clases` enumera el catálogo. `verificacion` indica si la clave y los lectores están configurados. `modos_analisis` informa la disponibilidad de Completo (prueba), su versión y el motivo si no está habilitado. Esta respuesta no se guarda en caché.
 
-`modos_analisis` informa la disponibilidad de cada modo y el motivo cuando no
-está habilitado. Esta respuesta no se guarda en caché.
-
-En la portada, "Modo de análisis" empieza en Completo y se aplica a las fotos
-que agregues después. Cada tarjeta permite elegir otro modo antes de enviarla.
-Una vez enviado el análisis, sus reintentos conservan esa elección. "Volver a
-analizar" crea un intento nuevo y conserva el resultado anterior; puede generar
-otro consumo. El modo también aparece en las descargas JSON y CSV.
+La portada y las descargas JSON y CSV identifican el perfil. Volver a analizar una foto puede generar otro consumo.
 
 ## Vehículos: patente por recorte y escena
 
 ### `POST /vehiculo`
 
-Recibe `multipart/form-data` con `file` (obligatoria), `file_b` (opcional, la segunda foto del mismo reporte), `contexto` (texto del vecino, hasta 300 caracteres) y `modo` (`alto` si se omite). Mismos límites, cupo, cola y caché que `/clasificar`. Con barra final, como el resto.
+Recibe `multipart/form-data` con `file` (obligatoria), `file_b` (opcional, la segunda foto del mismo reporte), `contexto` (texto del vecino, hasta 300 caracteres) y `modo` (`prueba` si se omite). Mismos límites, cupo, cola y caché que `/clasificar`. Con barra final, como el resto.
 
 Para cada foto ubica las chapas con un detector ONNX en CPU, recorta cada una con margen, la amplía y la leen el OCR local de chapas y los lectores de `LECTORES_CHAPA`. Una chapa se publica (`legible: true`) cuando al menos dos lecturas coinciden en la misma cadena válida y ninguna otra lectura válida la contradice. Un recorte de menos de `CHAPA_ANCHO_MINIMO` px (110) no se intenta: `motivo` pide la foto más cerca. `patente` a nivel respuesta sale cuando las fotos que leyeron algo coinciden en una sola chapa; dos distintas son dos vehículos y queda `null`.
 
@@ -822,7 +681,7 @@ curl -s -F "file=@atras.jpg" -F "file_b=@contexto.jpg" -F "contexto=moto sobre l
               "infraccion": "vereda", "abandono": { "senales": ["cadena_candado"], "nivel": "bajo" },
               "personas_visibles": false, "conductor_adentro": false, "misma_escena": "si",
               "fuentes": 3, "en_duda": {}, "revisiones": [ { "modelo": "...", "ok": true, "motivo": "..." } ] },
-  "modo": "alto", "modo_version": "...",
+  "modo": "prueba", "modo_version": "...",
   "costo_api": 0.0046, "tokens_api": 9800, "tokens_api_completos": true
 }
 ```
@@ -833,7 +692,7 @@ Sin `onnxruntime`, `open-image-models[onnx]` y `fast-plate-ocr[onnx]` instalados
 
 ### `POST /comparar`
 
-Recibe `multipart/form-data` con `file_a` y `file_b` (mismos límites de tamaño y formato que `/clasificar`, cada una) y el `modo` opcional (`alto` si se omite). Con barra final, como el resto. Responde si las dos fotos muestran la **misma escena**: el mismo lugar y el mismo problema desde otro ángulo u otro momento (el mismo contenedor, la misma pila, el mismo vehículo). Otro lugar, otro problema u otro objeto es `no`; ante la duda, `no`.
+Recibe `multipart/form-data` con `file_a` y `file_b` (mismos límites de tamaño y formato que `/clasificar`, cada una) y el `modo` opcional (`prueba` si se omite). Con barra final, como el resto. Responde si las dos fotos muestran la **misma escena**: el mismo lugar y el mismo problema desde otro ángulo u otro momento (el mismo contenedor, la misma pila, el mismo vehículo). Otro lugar, otro problema u otro objeto es `no`; ante la duda, `no`.
 
 ```bash
 curl -s -F "file_a=@una.jpg" -F "file_b=@otra.jpg" http://127.0.0.1:8080/comparar/
@@ -848,12 +707,12 @@ curl -s -F "file_a=@una.jpg" -F "file_b=@otra.jpg" http://127.0.0.1:8080/compara
     { "modelo": "openai/gpt-5-mini", "ok": true, "misma": "si", "motivo": "..." }
   ],
   "arbitro": null,
-  "modo": "alto", "modo_version": "...",
+  "modo": "prueba", "modo_version": "...",
   "costo_api": 0.0012, "tokens_api": 2150, "tokens_api_completos": true
 }
 ```
 
-- `misma` vale `si`, `no` o `duda`. Un lector de visión alcanza cuando contesta `si` o `no`. Si contesta `duda` (o falla), se le pregunta a un segundo lector y el árbitro decide con las dos lecturas en una sola llamada más; `arbitro` trae esa decisión. Sin árbitro disponible vale la lectura decidida que haya, y si ninguna decide queda `duda`.
+- `misma` vale `si`, `no` o `duda`. Un lector de visión alcanza cuando contesta `si` o `no`. Si contesta `duda` (o falla), se le pregunta al segundo lector y, si hay dos lecturas válidas, el tercero desempata en una sola llamada más. `arbitro` trae esa decisión. Sin árbitro disponible vale la lectura decidida que haya, y si ninguna decide queda `duda`.
 - `modelos` enumera las lecturas hechas (una o dos). No interviene ningún modelo local y no se publica ninguna lectura suya.
 - Usa el mismo cupo, la misma cola y el mismo techo que `/clasificar`: ocupado devuelve `503` con `Retry-After`. El mismo par de fotos, en el mismo orden y modo, sale de la caché sin volver a pagar; un resultado apoyado en un corte de red no se guarda.
 - Sin clave de OpenRouter responde `503`: no hay comparación degradada. La cuota diaria de verificaciones también la cubre.
@@ -866,14 +725,7 @@ La configuración se lee desde variables de entorno o `.env`. La lista completa 
 | Variable | Valor predeterminado | Qué hace |
 |---|---|---|
 | `OPENROUTER_API_KEY` | vacía | Habilita la verificación cruzada. Nunca la subas al repositorio. |
-| `VERIFICADORES` | tres modelos (ver `.env.example`) | Modelos de visión separados por coma. Podés configurar uno, dos, tres o más. Una categoría necesita al menos 2 fuentes y el modelo local cuenta como una. Las pasadas dirigidas agregan llamadas solo cuando se activan. La repregunta entre modelos se hace con 3 o más verificadores. |
-| `VERIFICADORES_BAJO` | sin configurar | Un modelo para Económico. No usa árbitro ni especialista. Las comprobaciones que necesitan dos lectores externos quedan pendientes, sin bajar el requisito de evidencia. |
-| `VERIFICADORES_MEDIO` | sin configurar | Dos modelos distintos para Equilibrado. El árbitro recibe solo texto y no puede confirmar una categoría de una fuente única. No usa el especialista. |
-| `VERIFICADORES_ALTO` | hereda `VERIFICADORES` | Tres modelos distintos si se define explícitamente. Conserva el recorrido completo, incluido el especialista cuando está habilitado. |
-| `ARBITRO` | `deepseek/deepseek-v4-flash` | Modelo que resuelve desacuerdos. Vacío desactiva el árbitro. Puede ser de texto o tener visión. |
-| `ARBITRO_VE_FOTO` | apagado | Envía la foto al árbitro si este tiene visión. |
-| `ARBITRO_CONFIRMA` | apagado | Permite que el árbitro confirme una categoría informada por una sola fuente. Está apagado por los resultados de la medición. |
-| `UMBRAL` | `0.5` | Probabilidad mínima para que el modelo local proponga una categoría. |
+| `VERIFICADORES_PRUEBA` | ver `.env.example` | Tres lectores distintos para la decisión, las consultas dirigidas y el segundo control de alcance. |
 | `HOST` / `PORT` | `127.0.0.1` / `8080` | Dirección y puerto de la API. |
 | `VERIFICADOR_TIMEOUT` | `120` | Segundos por llamada a OpenRouter. |
 | `VERIFICADOR_DEADLINE` | `180` | Tiempo máximo total de reintentos por modelo. |
@@ -881,14 +733,7 @@ La configuración se lee desde variables de entorno o `.env`. La lista completa 
 | `OPENROUTER_CACHE_PROMPTS` | `0` | Prueba opcional de afinidad por modelo y prefijo de sistema. Apagada hasta demostrar ahorro consistente. |
 | `OPENROUTER_LOG_USO` | `1` | Registra tokens, caché y costo por intento en stderr. `0` lo apaga. |
 
-Las listas nuevas se validan al iniciar. Definirlas vacías, repetir modelos o
-usar una cantidad incorrecta deshabilita solo ese modo. Los ejemplos de
-`.env.example` son candidatos para evaluar; no certifican una precisión ni un
-ahorro. El modelo local sigue participando en los tres modos. Una misma fuente
-puede recibir varias consultas, que cuentan en el consumo pero no como votos
-independientes.
-
-Los modelos de DeepSeek disponibles en OpenRouter no aceptan imágenes. Por eso el valor configurado por defecto interviene como árbitro de texto.
+La lista se valida al iniciar. Si falta, está vacía o no contiene tres lectores distintos, la clasificación queda deshabilitada.
 
 Si se activa, la afinidad usa `prompt_cache_key`, calculada con el modelo y los mensajes
 iniciales de sistema. La foto y el contexto del vecino no forman parte de esa
@@ -920,7 +765,7 @@ y [contabilidad de uso](https://openrouter.ai/docs/cookbook/administration/usage
 
 ## Si publicás la API
 
-Cada foto en Completo usa entre 25 y 60 segundos de CPU y una llamada paga a OpenRouter por verificador, tres por defecto, más una llamada corta de encuadre por verificador (#114), las pasadas dirigidas que se activen y, si hay una disputa, la llamada al árbitro. Económico y Equilibrado usan menos llamadas.
+Cada análisis completo hace al menos tres consultas pagas a OpenRouter. Las revisiones adicionales pueden aumentar el consumo.
 
 `/clasificar` incluye estos límites:
 
@@ -967,7 +812,7 @@ Esto ya pasó: un hilo quedó ocupado y, con `CONCURRENCIA=1`, todas las llamada
 
 ## Privacidad
 
-Sin verificación, el modelo local procesa la foto en el mismo equipo donde está instalada la API y no la envía a ningún lado.
+Sin verificación, la API valida la foto y calcula su calidad sin enviarla a OpenRouter.
 
 Con la verificación activa, la imagen se reduce a 1024 px y se envía a los modelos configurados mediante OpenRouter. Revisá las políticas de datos de esos proveedores antes de procesar fotos sensibles.
 
@@ -978,14 +823,6 @@ Las descripciones de los modelos forman parte de la respuesta y pueden transcrib
 ## Licencia
 
 [MIT](LICENSE)
-
-Cuando una persona está confirmada, una propuesta local de escombros no basta
-para mantener una duda después de dos revisiones de material visible incompatible.
-La exclusión exige revisores distintos, evidencia y ausencia de bolsas opacas
-y de una lectura de escombros visibles. Una lectura sin pila puede ser neutral.
-Fallas, contenido oculto, afirmación vecinal o conflicto conservan la revisión.
-La descripción respalda a la persona confirmada; los fallos técnicos siguen
-publicados aunque se haya resuelto la categoría de residuos.
 
 La revisión dirigida de escombros distingue piezas grandes de cerámica o
 revestimiento descartadas como objetos de una acumulación de cascote. Evalúa
@@ -1027,12 +864,6 @@ separar juntas entre piezas y averías del piso de rotura del cuerpo del cordón
 Conserva la exigencia de tres lecturas estructurales concordantes. Una lectura
 estructural contra dos negativas queda para revisión, sin reparación automática.
 Los ejemplos se usan para calibrar; no se cuentan como validación independiente.
-
-Cuando todos los revisores de material encuentran bolsas opacas, la fusión del
-modelo local con un único lector no confirma escombros. Queda para aclarar el
-contenido y conserva los retiros independientes. Dos lecturas visuales propias
-o una declaración vecinal validada conservan sus recorridos anteriores. La
-ubicación y el porte de una bolsa no suman un testigo del material oculto.
 
 La candidata de comprobación de vereda separa el plano peatonal de la tapa,
 el cordón y el asiento puntual de un poste. Ubica el paso por sus límites y

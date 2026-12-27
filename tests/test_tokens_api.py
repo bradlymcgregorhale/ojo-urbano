@@ -377,74 +377,33 @@ class TokensApi(unittest.TestCase):
         from fastapi.testclient import TestClient
         b = io.BytesIO()
         Image.new('RGB', (20, 20)).save(b, format='JPEG')
-        local = {'predichas': [], 'probabilidades': [], 'gravedad': {}}
-        veri = {'activa': True, 'confirmadas': [], 'en_duda': [],
-                'categorias_contexto': [], 'descripcion': '', 'verificadores': []}
         enviados = []
-
-        def llamar(etapa):
-            V._llamar(etapa, [], etapa=etapa)
-
-        def verificar(*args):
-            V._map_modelos(['primero', 'segundo', 'tercero'], llamar)
-            llamar('arbitro')
-            return copy.deepcopy(veri)
-
-        def alcance(*args):
-            V._map_modelos(['alcance1', 'alcance2', 'alcance3'], llamar)
-            return {}
-
-        def obra(*args):
-            llamar('obra')
-            return {}
 
         def http(req, *args):
             enviados.append(json.loads(req.data)['model'])
-            return respuesta({'total_tokens': 10, 'cost': .001}, json.dumps(
-                {'types': [], 'uncertain': False, 'evidence': ''}))
+            return respuesta({'total_tokens': 10, 'cost': .001},
+                             json.dumps({'confirmadas': [], 'dudosas': []}))
 
-        ajustes = [(V, 'disponible', lambda: True), (V, '_pedir_http', http),
-                   (V, 'verificar', verificar), (V, 'validar_alcance_escombros', alcance),
-                   (V, 'validar_contexto_obra_servicios', obra), (S, '_hay_cuota', lambda: True),
-                   (S, 'clasificar_local', lambda _: local), (S, '_calidad_segura', lambda _: None),
-                   (S, 'CONTENEDORES_ESPECIALISTA', True), (S, 'API_TOKEN', ''),
-                   (S, '_permitir', lambda _: (True, 0)),
-                   (S.politica_escombros, 'requiere_revision', lambda *a: True),
-                   (S.politica_escombros, 'requiere_obra_servicios', lambda *a: True),
-                   (S.politica_escombros, 'aplicar', lambda s, *a: s),
-                   (S.politica_escombros, 'aplicar_obra_servicios', lambda s, *a: s),
-                   (E, 'solicitud', lambda _: {'model': E.MODELO})]
-        with ExitStack() as pila:
-            for obj, nombre, valor in ajustes:
-                pila.enter_context(patch.object(obj, nombre, valor))
-            pila.enter_context(patch.object(S, '_cache', __import__('collections').OrderedDict()))
-            pila.enter_context(patch.object(S, 'CACHE_MAX', 10))
-            pila.enter_context(patch.object(S, "PERFILES", S.modos.cargar(V, vars(S))))
-            with TestClient(S.app) as cliente:
-                r = cliente.post('/clasificar', files={'file': ('prueba.jpg', b.getvalue(), 'image/jpeg')})
+        perfiles = S.modos.cargar(V, {}, {'VERIFICADORES_PRUEBA': 't/decision,t/dirigidos,t/alcance'})
+        with (patch.multiple(S, _hay_cuota=lambda: True, API_TOKEN='', _permitir=lambda _: (True, 0),
+                             _cache=__import__('collections').OrderedDict(), CACHE_MAX=10, PERFILES=perfiles),
+              patch.multiple(V, api_key=lambda: 'simulada', _pedir_http=http, _llamar=_LLAMAR_REAL),
+              TestClient(S.app) as cliente):
+            for modo, intentos in [('alto', 3), ('prueba', 0)]:
+                r = cliente.post('/clasificar', data={'modo': modo},
+                                 files={'file': ('prueba.jpg', b.getvalue(), 'image/jpeg')})
                 self.assertEqual(r.status_code, 200, r.text)
                 publica = r.json()
-                self.assertEqual(publica['tokens_api'], 90)
+                self.assertEqual(publica['tokens_api'], 30)
                 self.assertTrue(publica['tokens_api_completos'])
-                # Las respuestas simuladas solo traen el total: el desglose queda en cero e incompleto.
                 self.assertEqual((publica['tokens_entrada'], publica['tokens_salida'],
                                   publica['tokens_desglose_completo']), (0, 0, False))
-                self.assertEqual(publica['costo_api'], .009)
-                self.assertEqual(len(enviados), 9)
-                self.assertEqual(publica['contenedores']['tipos'], [])
-                repetida = cliente.post('/clasificar', files={'file': ('otra.jpg', b.getvalue(), 'image/jpeg')})
-                self.assertEqual(repetida.status_code, 200, repetida.text)
-                self.assertEqual(repetida.json()['tokens_api'], 90)
-                self.assertEqual((repetida.json()['tokens_entrada'], repetida.json()['tokens_salida'],
-                                  repetida.json()['tokens_desglose_completo']), (0, 0, False))
-                self.assertEqual(repetida.json()['costo_api'], .009)
-                self.assertEqual(len(enviados), 9)
-            # Las revisiones no se activan en esta variante sin llamadas.
-            with patch.object(S.politica_escombros, 'requiere_revision', return_value=False), patch.object(
-                    S.politica_escombros, 'requiere_obra_servicios', return_value=False):
-                sin_verificar = S._publica(S.procesar(b.getvalue(), '', '0'))
-                self.assertEqual(sin_verificar['tokens_api'], 0)
-                self.assertTrue(sin_verificar['tokens_api_completos'])
-                self.assertEqual((sin_verificar['tokens_entrada'], sin_verificar['tokens_salida'],
-                                  sin_verificar['tokens_desglose_completo']), (0, 0, True))
-                self.assertEqual(len(enviados), 9)
+                self.assertEqual(publica['costo_api'], .003)
+                self.assertEqual(publica['consumo_api']['intentos'], intentos)
+                self.assertEqual(enviados, ['t/dirigidos', 't/dirigidos', 't/decision'])
+            sin_verificar = S._publica(S.procesar(b.getvalue(), '', '0'))
+            self.assertEqual(sin_verificar['tokens_api'], 0)
+            self.assertTrue(sin_verificar['tokens_api_completos'])
+            self.assertEqual((sin_verificar['tokens_entrada'], sin_verificar['tokens_salida'],
+                              sin_verificar['tokens_desglose_completo']), (0, 0, True))
+            self.assertEqual(len(enviados), 3)

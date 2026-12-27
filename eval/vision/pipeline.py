@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Evaluate the final API contract with recorded local and OpenRouter evidence."""
+"""Evaluate the final API contract with OpenRouter evidence from Completo (prueba)."""
 import argparse
-import ast
 import copy
 import datetime as dt
-import importlib.metadata
 import importlib
 import json
 import math
@@ -13,7 +11,6 @@ import re
 import sys
 import threading
 import time
-import types
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, redirect_stderr
 from dataclasses import replace
@@ -33,80 +30,11 @@ TRIAGE = ['green-TC03772', 'r4-T008', 'r4-T017', 'r4-T050', 'r4-T109',
           'r5-U022', 'r6-V049', 'sep-T011']
 
 
-def local_identity():
-    source = (ROOT / 'servidor.py').read_text()
-    tree = ast.parse(source)
-    names = {'dino_vec', 'siglip_vec', 'caracteristicas', '_liberar_transitorio',
-             'clasificar_local', 'nombre_de', '_abrir_imagen'}
-    functions = {n.name: ast.get_source_segment(source, n) for n in tree.body
-                 if isinstance(n, ast.FunctionDef) and n.name in names}
-    packages = {}
-    for name in ['torch', 'transformers', 'sentence-transformers', 'Pillow', 'scikit-learn', 'numpy']:
-        try:
-            packages[name] = importlib.metadata.version(name)
-        except importlib.metadata.PackageNotFoundError:
-            packages[name] = None
-    return {'weights': D.digest((ROOT / 'model.joblib').read_bytes()), 'functions': R.fingerprint(functions),
-            'reciclables': [D.digest((ROOT / f).read_bytes()) for f in
-                            ('revision_reciclables.py', 'reciclables_regional.npz')],
-            'packages': packages, 'threshold': os.environ.get('UMBRAL', '0.5'),
-            'fold': R.V.FOLD}
-
-
-def load_server(real_local=False):
-    """Load actual server functions; replay mode makes inference impossible."""
+def load_server():
     if 'servidor' in sys.modules:
         raise RuntimeError('Run pipeline evaluation in its own process.')
-    if real_local:
-        os.environ.setdefault('HF_HUB_OFFLINE', '1')
-        os.environ.setdefault('TRANSFORMERS_OFFLINE', '1')
-        os.environ.setdefault('OMP_NUM_THREADS', '2')
-        import guard_modelo
-        guard_modelo.adquirir_singleton(matar=False)
-        import servidor
-        return servidor
-    class NoInference:
-        classes_ = []
-        def __init__(self, *args, **kwargs):
-            pass
-        def encode(self, *args, **kwargs):
-            raise RuntimeError('Replay cannot run a placeholder local model.')
-        predict_proba = encode
-    joblib = types.ModuleType('joblib')
-    joblib.load = lambda path: {'clf': NoInference(), 'classes': [], 'sev_model': None}
-    encoders = types.ModuleType('sentence_transformers')
-    encoders.SentenceTransformer = NoInference
-    guard = types.ModuleType('guard_modelo')
-    guard.adquirir_singleton = lambda *args, **kwargs: None
-    replacements = {'joblib': joblib, 'sentence_transformers': encoders, 'guard_modelo': guard}
-    originals = {name: sys.modules.get(name) for name in replacements}
-    try:
-        sys.modules.update(replacements)
-        import servidor
-    finally:
-        for name, original in originals.items():
-            if original is None:
-                sys.modules.pop(name, None)
-            else:
-                sys.modules[name] = original
+    import servidor
     return servidor
-
-
-def local_path(private, case, identity):
-    return private / 'local' / (R.fingerprint({'photo': case['sha256'], 'identity': identity}) + '.json')
-
-
-def read_local(private, case, identity):
-    path = local_path(private, case, identity)
-    if not path.is_file():
-        raise R.NotAvailable('Missing current local prediction. Run pipeline.py local first.')
-    record = json.loads(path.read_text())
-    if (not isinstance(record, dict) or record.get('identity') != identity
-            or record.get('photo_sha256') != case['sha256']):
-        raise R.NotAvailable('Local prediction provenance mismatch.')
-    if not isinstance(record.get('prediction'), dict):
-        raise R.NotAvailable('La predicción local no contiene un resultado válido.')
-    return record
 
 
 def verified_photo(private, case):
@@ -191,7 +119,7 @@ def _esperar_trabajo_prueba(client, respuesta, *, medicion=None):
     return resultado
 
 
-def evaluate_prueba(case, private, identity, server, respuestas, *, ruta='clasificar', medicion=None):
+def evaluate_prueba(case, private, server, respuestas, *, ruta='clasificar', medicion=None):
     from fastapi.testclient import TestClient
 
     row = evaluation_row(case)
@@ -234,22 +162,13 @@ def evaluate_prueba(case, private, identity, server, respuestas, *, ruta='clasif
 
     try:
         raw = verified_photo(private, case)
-        local = read_local(private, case, identity)
-        row['local_hash'] = R.fingerprint(local['prediction'])
         row.update(modo='prueba', modo_version=server.PERFILES['prueba'].version)
         headers = {'x-api-token': server.API_TOKEN} if server.API_TOKEN else {}
-        with patch.object(server, 'clasificar_local', side_effect=lambda _: copy.deepcopy(local['prediction'])), \
-                patch.multiple(server, CACHE_MAX=0, RATE_LIMITE=0), patch.object(server, '_hay_cuota', return_value=True), \
+        with patch.multiple(server, CACHE_MAX=0, RATE_LIMITE=0), patch.object(server, '_hay_cuota', return_value=True), \
                 patch.object(R.V, 'OPENROUTER_LOG_USO', medicion is not None), \
                 patch.object(R.V, '_pedir_http', side_effect=contestar), ExitStack() as configuracion, \
                 ThreadPoolExecutor(max_workers=1) as pool, patch.object(server, '_pool', pool), \
                 TestClient(server.app, headers=headers) as client:
-            def reciclables_guardados(_img):
-                if type(local.get('cuerpo_reciclable')) is not bool:
-                    raise R.NotAvailable('Falta la corroboración local del cuerpo verde. Repetí la preparación local.')
-                return local['cuerpo_reciclable']
-
-            configuracion.enter_context(patch.object(server, '_corroborar_reciclables', reciclables_guardados))
             if medicion is None:
                 configuracion.enter_context(patch.object(R.V, 'api_key', return_value='reproduccion-sin-red'))
             elif (saldo := medicion.saldo_foto(case)) < C.TOPE:
@@ -368,7 +287,7 @@ class MedicionPrueba:
         with self.intentos.open('a', encoding='utf-8') as archivo:
             archivo.write(R.canonical(evento | {'estado': estado, 'caso': self.caso['id']}) + '\n')
 
-    def medir(self, case, private, identity, server):
+    def medir(self, case, private, server):
         self.caso = {'id': case['id'], 'entrada': self.ruta, 'modo': 'prueba',
                      'modo_version': self.version, 'foto_sha256': case['sha256'], 'esperado': case['expected']}
         if 'recuento_esperado' in case:
@@ -378,7 +297,7 @@ class MedicionPrueba:
         self.datos['casos'].append(self.caso)
         self.guardar_respuesta(None)
         with self.uso.open('a', encoding='utf-8') as archivo, redirect_stderr(archivo):
-            row = evaluate_prueba(case, private, identity, server, None, ruta=self.ruta, medicion=self)
+            row = evaluate_prueba(case, private, server, None, ruta=self.ruta, medicion=self)
         public = row.get('prediction')
         if public is not None:
             self.guardar_respuesta(public)
@@ -423,7 +342,7 @@ def load_prueba_responses(path, baseline):
     return archivadas
 
 
-def evaluate(case, private, identity, server, transport, allow_initial_live=False, initial_fixture=None):
+def evaluate(case, private, server, transport, allow_initial_live=False, initial_fixture=None):
     row = evaluation_row(case)
     start = len(transport.events)
     paid_before = transport.meter.spent
@@ -450,8 +369,6 @@ def evaluate(case, private, identity, server, transport, allow_initial_live=Fals
         return original_map(models, checked_one)
     try:
         raw = verified_photo(private, case)
-        local = read_local(private, case, identity)
-        row['local_hash'] = R.fingerprint(local['prediction'])
         # First-pass cache misses stop before the pipeline can spend money on
         # follow-ups, unless a fresh initial reading was explicitly requested.
         if not allow_initial_live and initial_fixture is None:
@@ -466,7 +383,6 @@ def evaluate(case, private, identity, server, transport, allow_initial_live=Fals
                 if initial['status'] not in {'pass', 'fail'}:
                     raise R.NotAvailable('Missing initial response for ' + model)
         with ExitStack() as stack, \
-                patch.object(server, 'clasificar_local', side_effect=lambda img: copy.deepcopy(local['prediction'])), \
                 patch.object(server, '_hay_cuota', return_value=True), \
                 patch.object(R.V, 'disponible', return_value=True), patch.object(R.V, '_llamar', transport), \
                 patch.object(R.V, '_map_modelos', checked_map):
@@ -517,28 +433,22 @@ def evaluate(case, private, identity, server, transport, allow_initial_live=Fals
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['local', 'run'])
+    parser.add_argument('command', choices=['run'])
     parser.add_argument('--private', type=Path, default=R.DEFAULT_PRIVATE)
     parser.add_argument('--ids', nargs='+')
     parser.add_argument('--live', action='store_true')
-    parser.add_argument('--allow-initial-live', action='store_true')
     parser.add_argument('--budget', type=float)
-    parser.add_argument('--reserve', type=float, default=0.03)
     parser.add_argument('--out', type=Path)
     parser.add_argument('--baseline', type=Path, help='Fail on new discrepancies against this recorded run')
-    parser.add_argument('--initial-fixture', type=Path, help='Explicit recorded first-pass votes for one reported case')
-    parser.add_argument('--modo', choices=['alto', 'prueba'], default='alto')
+    parser.add_argument('--modo', choices=['prueba'], default='prueba')
     parser.add_argument('--respuestas-prueba', type=Path, help='Respuestas de OpenRouter guardadas por huella exacta')
     parser.add_argument('--ruta-prueba', choices=['clasificar', 'trabajos'],
                         help='Ruta de Completo (prueba) a evaluar. Por defecto, clasificar.')
     parser.add_argument('--consumo-previo', type=Path, help='Detalle conciliado de los intentos anteriores por foto.')
     args = parser.parse_args(argv)
-    prueba = args.modo == 'prueba'
-    facturada = prueba and args.live
+    facturada = args.live
     if args.consumo_previo and not facturada:
         parser.error('--consumo-previo requiere una medición facturada de Completo (prueba).')
-    if prueba and (args.initial_fixture or args.allow_initial_live):
-        parser.error('Completo (prueba) evalúa todas las etapas de la foto.')
     if facturada:
         if args.command != 'run' or not args.ids or args.budget is None or args.respuestas_prueba:
             parser.error('La medición facturada requiere run, --ids y --budget explícitos.')
@@ -548,10 +458,6 @@ def main(argv=None):
             parser.error('La salida de la medición debe terminar en .json.')
         os.umask(0o077)
     presupuesto = args.budget if args.budget is not None else 0.5
-    if args.respuestas_prueba and not prueba:
-        parser.error('--respuestas-prueba requiere --modo prueba.')
-    if args.ruta_prueba and (not prueba or args.command != 'run'):
-        parser.error('--ruta-prueba requiere run --modo prueba.')
     R.load_env()
     if 'servidor' not in sys.modules:
         # Configuration constants are evaluated when verificador is imported.
@@ -561,35 +467,34 @@ def main(argv=None):
     if baseline and baseline.get('modo', 'alto') != args.modo:
         parser.error('La referencia corresponde a otro modo de análisis.')
     try:
-        base_facturada = prueba and not facturada and (baseline or {}).get('evidence_policy') == 'lecturas-nuevas'
+        base_facturada = not facturada and (baseline or {}).get('evidence_policy') == 'lecturas-nuevas'
         respuestas = (load_prueba_responses(args.respuestas_prueba, None if base_facturada else baseline)
-                      if prueba and not facturada else None)
+                      if not facturada else None)
         respuestas_por_caso = ({r['case']: load_prueba_responses(None, {'rows': [r]}) for r in baseline['rows']}
                                if base_facturada else {})
     except (ValueError, KeyError, TypeError, OSError) as error:
         parser.error(str(error))
     ids = args.ids or ([r['case'] for r in baseline['rows']] if baseline else TRIAGE)
     manifest = json.loads((args.private / 'cases.json').read_text())
-    cases = R.select(manifest['cases'], 'all', ids=ids, incluir_campos_de_prueba=prueba,
-                     incluir_sin_referencia=prueba and bool(args.ids or baseline))
+    cases = R.select(manifest['cases'], 'all', ids=ids, incluir_campos_de_prueba=True,
+                     incluir_sin_referencia=bool(args.ids or baseline))
     unknown = set(ids) - {a for c in cases for a in c['aliases']}
     if unknown:
         parser.error('Unknown or unscorable case IDs: ' + ', '.join(sorted(unknown)))
-    if prueba:
-        for caso in cases:
-            try:
-                C.validar_etiquetas_esperadas(caso['expected'])
-                if 'contexto_esperado' in caso:
-                    C.validar_contexto_esperado(caso['contexto_esperado'])
-                if 'recuento_esperado' in caso:
-                    C.diferencias_recuento(caso['recuento_esperado'], None)
-            except ValueError as error:
-                parser.error(f"{caso['id']}: {error}")
-            principal = caso.get('principal_esperado')
-            if principal is not None and (
-                    not isinstance(principal, str) or principal not in regresiones.SERVICIOS | {'indeterminado'}
-                    or caso['expected'].get(principal) is False):
-                parser.error('principal_esperado debe ser un servicio confirmado o indeterminado.')
+    for caso in cases:
+        try:
+            C.validar_etiquetas_esperadas(caso['expected'])
+            if 'contexto_esperado' in caso:
+                C.validar_contexto_esperado(caso['contexto_esperado'])
+            if 'recuento_esperado' in caso:
+                C.diferencias_recuento(caso['recuento_esperado'], None)
+        except ValueError as error:
+            parser.error(f"{caso['id']}: {error}")
+        principal = caso.get('principal_esperado')
+        if principal is not None and (
+                not isinstance(principal, str) or principal not in regresiones.SERVICIOS | {'indeterminado'}
+                or caso['expected'].get(principal) is False):
+            parser.error('principal_esperado debe ser un servicio confirmado o indeterminado.')
     if facturada and len({c['id'] for c in cases}) != len(cases):
         parser.error('El lote contiene IDs de caso repetidos.')
     if facturada and len({c['sha256'] for c in cases if isinstance(c.get('sha256'), str)}) != len(cases):
@@ -609,34 +514,12 @@ def main(argv=None):
             if importe >= C.TOPE:
                 parser.error(f'{caso["id"]}: la foto ya agotó el tope de USD 0,01.')
             previos[caso['sha256']] = importe
-    if args.allow_initial_live and not args.live:
-        parser.error('--allow-initial-live requires --live')
-    fixture = (json.loads(args.initial_fixture.read_text()) if args.initial_fixture
-               else (baseline or {}).get('initial_fixture'))
-    if fixture is not None and (len(cases) != 1 or cases[0]['id'] != fixture.get('case')):
-        parser.error('--initial-fixture requires exactly its matching --ids case')
-    identity = local_identity()
-    if args.command == 'local':
-        needed = [c for c in cases if not local_path(args.private, c, identity).is_file()]
-        if not needed:
-            print('All local predictions are current; no model loaded.')
-            return 0
-        server = load_server(real_local=True)
-        for case in needed:
-            image = server._abrir_imagen(verified_photo(args.private, case))
-            prediction = server.clasificar_local(image)
-            D.write_json(local_path(args.private, case, identity), {
-                'identity': identity, 'photo_sha256': case['sha256'], 'prediction': prediction,
-                'cuerpo_reciclable': server._corroborar_reciclables(image)})
-            print(case['id'] + ': local prediction recorded', flush=True)
-        return 0
     if args.live and not R.V.api_key():
         parser.error('Missing OPENROUTER_API_KEY')
     if facturada:
         for caso in cases:
             try:
                 verified_photo(args.private, caso)
-                read_local(args.private, caso, identity)
             except (R.NotAvailable, ValueError, OSError) as error:
                 parser.error(f"{caso['id']}: {error}")
     stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
@@ -645,63 +528,50 @@ def main(argv=None):
         parser.error('Output exists; preserve the earlier report.')
     output.parent.mkdir(parents=True, exist_ok=True)
     server = load_server()
-    transport = (R.Transport(args.private / 'cache', live=args.live, budget=presupuesto, reserve=args.reserve,
-                             journal=output.with_suffix('.attempts.jsonl')) if not facturada else None)
-    if baseline and not args.live and not prueba:
-        freeze_evidence(transport, baseline)
-    code = {p: D.digest((ROOT / p).read_bytes()) for p in ['servidor.py', 'verificador.py', 'politica_escombros.py']}
-    code['politica_escombros.py'] = D.digest(Path(server.politica_escombros.__file__).read_bytes())
+    code = {p: D.digest((ROOT / p).read_bytes()) for p in ['servidor.py', 'verificador.py', 'prueba_completo.py']}
     report = {'version': 1, 'kind': 'pipeline', 'created_at': stamp, 'suite': 'triage',
               'evaluator_hash': R.fingerprint({p: D.digest((ROOT / p).read_bytes())
                                  for p in ('eval/vision/pipeline.py', 'eval/vision/run.py')}),
-              'private_root': str(args.private.resolve()), 'local_identity': identity,
-              'code': code, 'models': list(R.V.VERIFICADORES), 'arbiter': R.V.ARBITRO,
-              'initial_fixture': fixture, 'evidence_policy': 'baseline-frozen' if baseline and not args.live else 'request-cache',
-              'configuration': {name: getattr(server, name) for name in (
-                  'FUSION_ESCOMBROS', 'FUSION_ESCOMBROS_UMBRAL', 'FUSION_ESCOMBROS_RECO_BAJA',
-                  'FUSION_ESCOMBROS_UMBRAL_RESCATE', 'FUSION_ESCOMBROS_RECO_RESCATE')},
+              'private_root': str(args.private.resolve()), 'code': code,
               'rows': [], 'cost_usd': 0, 'budget_usd': presupuesto, 'summary': {}}
     report['modo'] = args.modo
     medicion = None
-    if prueba:
-        perfil = server.PERFILES['prueba']
-        report.update(modo_version=perfil.version, models=list(perfil.verificadores), arbiter=perfil.arbitro,
-                      evidence_policy='lecturas-nuevas' if facturada else 'archivo-por-huella',
-                      budget_usd=presupuesto if facturada else 0,
-                      ruta_prueba=args.ruta_prueba or 'clasificar')
-        if facturada:
-            if perfil.motivo or not getattr(perfil, 'reservas_prueba', None):
-                parser.error('La medición requiere un perfil disponible con PRUEBA_RESERVAS_USD.')
-            if huella_previa is not None:
-                minimo = sum(perfil.reservas_prueba[k] for k in server.modos.ETAPAS_BASE_PRUEBA)
-                for caso in cases:
-                    if minimo + previos.get(caso['sha256'], Decimal(0)) > C.TOPE:
-                        parser.error(f'{caso["id"]}: las lecturas base no caben en el saldo de la foto.')
-                report['consumo_previo_sha256'] = huella_previa
-            try:
-                medicion = MedicionPrueba(output, presupuesto, perfil.version, report['ruta_prueba'],
-                                           server.TRABAJO_ESPERA + server.TECHO_TRABAJO + 30,
-                                           previos=previos, huella_previa=huella_previa)
-            except OSError as error:
-                parser.error(str(error))
+    perfil = server.PERFILES['prueba']
+    report.update(modo_version=perfil.version, models=list(perfil.verificadores), arbiter=perfil.arbitro,
+                  evidence_policy='lecturas-nuevas' if facturada else 'archivo-por-huella',
+                  budget_usd=presupuesto if facturada else 0,
+                  ruta_prueba=args.ruta_prueba or 'clasificar')
+    if facturada:
+        if perfil.motivo or not getattr(perfil, 'reservas_prueba', None):
+            parser.error('La medición requiere un perfil disponible con PRUEBA_RESERVAS_USD.')
+        if huella_previa is not None:
+            minimo = sum(perfil.reservas_prueba[k] for k in server.modos.ETAPAS_BASE_PRUEBA)
+            for caso in cases:
+                if minimo + previos.get(caso['sha256'], Decimal(0)) > C.TOPE:
+                    parser.error(f'{caso["id"]}: las lecturas base no caben en el saldo de la foto.')
+            report['consumo_previo_sha256'] = huella_previa
+        try:
+            medicion = MedicionPrueba(output, presupuesto, perfil.version, report['ruta_prueba'],
+                                       server.TRABAJO_ESPERA + server.TECHO_TRABAJO + 30,
+                                       previos=previos, huella_previa=huella_previa)
+        except OSError as error:
+            parser.error(str(error))
     for case in cases:
         if medicion is not None:
             if not medicion.admite_foto(case):
                 break
             try:
-                row = medicion.medir(case, args.private, identity, server)
+                row = medicion.medir(case, args.private, server)
             except (ValueError, OSError) as error:
                 print('No se pudo conciliar la medición. ' + str(error), file=sys.stderr)
                 return 2
-        elif prueba:
-            evidencia = respuestas | respuestas_por_caso.get(case['id'], {})
-            row = evaluate_prueba(case, args.private, identity, server, evidencia, ruta=report['ruta_prueba'])
         else:
-            row = evaluate(case, args.private, identity, server, transport, args.allow_initial_live, fixture)
+            evidencia = respuestas | respuestas_por_caso.get(case['id'], {})
+            row = evaluate_prueba(case, args.private, server, evidencia, ruta=report['ruta_prueba'])
         report['rows'].append(row)
-        report['cost_usd'] = float(medicion.costo if medicion is not None else transport.meter.spent)
-        report['billing_uncertain'] = medicion.incierto if medicion is not None else transport.meter.unresolved
-        report['requests_made'] = medicion.consultas if medicion is not None else transport.meter.calls
+        report['cost_usd'] = float(medicion.costo if medicion is not None else 0)
+        report['billing_uncertain'] = medicion.incierto if medicion is not None else False
+        report['requests_made'] = medicion.consultas if medicion is not None else 0
         report['summary'] = R.summarize(report['rows'])
         report['summary']['planned_model_cases'] = len(cases)
         report['summary']['complete'] &= len(report['rows']) == len(cases)

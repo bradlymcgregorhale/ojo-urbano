@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 """Ojo Urbano: API de clasificación de fotos de incidencias urbanas.
 
-Un modelo propio (embeddings CLIP + DINOv2 + SigLIP2 con cabezal de regresión
-logística multi-etiqueta, entrenado con miles de fotos reales etiquetadas a
-mano) clasifica la foto localmente. Si hay una OPENROUTER_API_KEY configurada,
-varios modelos de visión (tres por defecto) verifican el resultado de forma
-independiente, y lo que ve una sola fuente queda como "posible" en vez de
-confirmarse. El contexto que escribe el vecino puede sostener un reclamo por
-sí solo cuando la foto no sirve (ver verificador.py).
+Completo (prueba) clasifica las fotos con lecturas dirigidas y una decisión
+visual. Las consultas externas requieren una clave y los tres lectores de
+VERIFICADORES_PRUEBA. Sin verificación no se confirman incidencias.
 
 Uso:
     pip install -r requirements.txt
@@ -15,7 +11,6 @@ Uso:
     python servidor.py
 
 Abrí http://127.0.0.1:8080 y arrastrá una foto, o usá POST /clasificar.
-La primera ejecución descarga los modelos de embeddings (varios GB).
 """
 import asyncio
 import collections
@@ -42,13 +37,11 @@ if _env.exists():
             k, _, v = linea.partition("=")
             os.environ.setdefault(k.strip(), v.strip())
 
-import joblib
-import numpy as np
+from dataclasses import replace
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
 from PIL import Image, ImageOps
-from sentence_transformers import SentenceTransformer
 
 import verificador
 import comparador
@@ -60,46 +53,19 @@ import modos_analisis as modos
 import prueba_completo
 from typing import Any
 import revision_escombros_publica as revision_publica
-import politica_escombros
 import evaluacion_foto
-import revision_omisiones
-import revision_fragmentos
 import revision_ramas
-import revision_cordon
-import revision_vereda
 import observaciones_higiene
 import prioridad
 import especialista_contenedores
 
 AQUI = Path(__file__).resolve().parent
-MODELO = AQUI / "model.joblib"
 CATEGORIAS = json.loads((AQUI / "categorias.json").read_text())
 HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8080"))
-UMBRAL = float(os.environ.get("UMBRAL", "0.5"))
-GRAV_MAX = 5
-# Versión del contrato de la respuesta. Se sube cuando cambia el SIGNIFICADO de
-# un campo que ya existía, no cuando se agrega uno nuevo. v2: hay_problema pasó
-# a incluir lo que sostiene solo el texto del vecino, problemas dejó de ser
-# solo visual, apareció "contexto_vecinal" como fuente, y el árbitro dejó de
-# confirmar hallazgos de una sola fuente. v3: la respuesta viene resumida (los
-# modelos de visión en "modelos", sin el ranking completo del modelo local ni
-# los campos repetidos); el volcado entero se pide con ?detalle=1. v4: el
-# modelo local desaparece de la respuesta (sigue ejecutándose y contando como
-# fuente del consenso, pero su voto no se publica); no hay más ?detalle=1;
-# "fuentes" pasa a ser un conteo; hay_problema vuelve a significar problema
-# CONFIRMADO (hay_problema == bool(problemas)) y hay_reclamo expresa "el
-# vecino pide algo aunque la foto no lo confirme"; el contexto del vecino no
-# se devuelve nunca; ?verificar=0 responde degradado en vez de publicar el
-# modelo local. Ver README, "Cambios de contrato".
+# La versión refleja el contrato público. Ver README, "Cambios de contrato".
 VERSION_API = "13"
-CONTENEDORES_ESPECIALISTA = bool(especialista_contenedores.MODELO) and (
-    os.environ.get("CONTENEDORES_ESPECIALISTA", "0").lower() in ("1", "true", "si"))
-
-# Límites de abuso. Clasificar una foto cuesta 25-60 s de CPU y varias
-# llamadas pagas a OpenRouter (una por verificador, tres por defecto, más el
-# árbitro y el encaminamiento por texto cuando hacen falta), así que el
-# endpoint no puede quedar abierto sin techo.
+# Cada foto verificada implica varias consultas pagas a OpenRouter.
 MAX_BYTES = int(os.environ.get("MAX_BYTES", str(10 * 1024 * 1024)))
 MARGEN_MULTIPART = 64 * 1024  # boundaries, headers y contexto encima de la foto
 # Tope del contexto vecinal (#206): una conversación corta con la dirección y
@@ -114,29 +80,6 @@ CUOTA_DIARIA = int(os.environ.get("CUOTA_DIARIA", "500"))
 MOTIVO_CUOTA = "cuota diaria de verificación agotada"
 RATE_LIMITE = int(os.environ.get("RATE_LIMITE", "60"))  # 0 = sin límite
 RATE_VENTANA = int(os.environ.get("RATE_VENTANA", "3600"))
-# Fusión escombros: el modelo local (entrenado con fotos reales etiquetadas a
-# mano de esta ciudad) distingue escombros embolsados donde los modelos de
-# visión generalistas no llegan (medido: 7 modelos, 2 rúbricas y 2
-# resoluciones = 0 detecciones en fotos nocturnas donde el local da >=0.95;
-# y el local a ese umbral acertó 43/43 contra la etiqueta humana). Regla
-# acotada a ESA única categoría; ver procesar().
-# DOS NIVELES (2026-08-22): el cabezal de escombros se reentrenó con 1000 fotos
-# nuevas etiquetadas a mano (bolsa-negra: positivos + negativos duros), subiendo
-# el AUC plegado 0.945->0.959 y sacando R011 de 0.197 a 0.742. En vez de bajar
-# el umbral confiado (que aflojaba el FP: 0.09->0.14 medido), se mantiene el
-# nivel CONFIADO (>=0.95 con reco<=0.2) y se agrega un nivel de RESCATE
-# (>=0.70 con reco<=0.1, ambivalencia MÁS estricta) para el borderline que
-# pidió el dueño — rescata R011 (esc 0.742, reco 0.021) sin el FP del gate
-# plano (recomendación de codex). Ambos niveles conservan los guardias: los VLM
-# confirman la PILA (rec is not None) y la poda confirmada bloquea. R015
-# (reco 1.000) queda afuera, correcto. La verificación por VLM del ESCOMBROS
-# no se usa: techo probado (contestan basura_comun aun en los TP).
-FUSION_ESCOMBROS = os.environ.get(
-    "FUSION_ESCOMBROS", "1").strip().lower() not in ("0", "false", "no")
-FUSION_ESCOMBROS_UMBRAL = float(os.environ.get("FUSION_ESCOMBROS_UMBRAL", "0.95"))
-FUSION_ESCOMBROS_RECO_BAJA = float(os.environ.get("FUSION_ESCOMBROS_RECO_BAJA", "0.2"))
-FUSION_ESCOMBROS_UMBRAL_RESCATE = float(os.environ.get("FUSION_ESCOMBROS_UMBRAL_RESCATE", "0.70"))
-FUSION_ESCOMBROS_RECO_RESCATE = float(os.environ.get("FUSION_ESCOMBROS_RECO_RESCATE", "0.1"))
 API_TOKEN = os.environ.get("API_TOKEN", "").strip()
 CACHE_MAX = int(os.environ.get("CACHE_MAX", "128"))
 # Cola de espera por el cupo: en vez de rebotar con 503 apenas hay otra foto
@@ -179,138 +122,9 @@ CONFIAR_PROXY = os.environ.get("CONFIAR_PROXY", "").strip().lower() not in (
 # una imagen bomba de pocos KB se convierte en cientos de MB de RGB.
 Image.MAX_IMAGE_PIXELS = MAX_PIXELES
 
-if not MODELO.exists():
-    raise SystemExit("Falta model.joblib junto a servidor.py")
-
-# Un solo proceso puede tener el modelo de visión (~4-5 GB) cargado a la vez.
-# Si otro proceso ya lo tiene (un servidor viejo, un script de embedding), lo
-# terminamos y tomamos su lugar: dos copias a la vez hacían swapear la Mac
-# hasta colgarla. Ver guard_modelo.py. Es una OPTIMIZACIÓN, no un requisito:
-# best-effort, nunca debe impedir que arranque el server (p.ej. en el box de
-# producción, donde hay un solo proceso y el candado no hace falta).
-try:
-    import guard_modelo
-    guard_modelo.adquirir_singleton()
-except Exception as _e:
-    print(f"guard_modelo no aplicado, sigo sin candado: {_e}")
-
-bundle = joblib.load(MODELO)
-clf = bundle["clf"]
-clases = list(bundle.get("classes") or clf.classes_)
-sev_model = bundle.get("sev_model")
-combo = bundle.get("embed_model", "clip-ViT-B-32").lower()
-
-print("Cargando CLIP (la primera vez se descarga)...")
-clip = SentenceTransformer("clip-ViT-B-32")
-
-_dino, _siglip = {}, {}
-
-
-def dino_vec(img):
-    if not _dino:
-        import torch
-        from transformers import AutoImageProcessor, AutoModel
-        print("Cargando facebook/dinov2-base...")
-        _dino["torch"] = torch
-        _dino["proc"] = AutoImageProcessor.from_pretrained("facebook/dinov2-base")
-        _dino["model"] = AutoModel.from_pretrained("facebook/dinov2-base").eval()
-    with _dino["torch"].no_grad():
-        out = _dino["model"](**_dino["proc"](images=img, return_tensors="pt"))
-    v = out.pooler_output[0].numpy().astype(np.float32)
-    return v / (np.linalg.norm(v) + 1e-8)
-
-
-def siglip_vec(img):
-    if not _siglip:
-        import torch
-        from transformers import AutoModel, AutoProcessor
-        nombre = "google/siglip2-so400m-patch14-384"
-        dev = "mps" if torch.backends.mps.is_available() else "cpu"
-        # SigLIP2-so400m en fp16 sobre MPS: ~2 GB MENOS de memoria (es el modelo
-        # más pesado del stack) sin mover las features que el cabezal fp32
-        # espera — parity medida en 4 fotos: coseno 0.99998+, escombros y
-        # reparacion idénticos a 3 decimales. En CPU se queda en fp32 (fp16 en
-        # CPU es lento y poco soportado).
-        dt = torch.float16 if dev == "mps" else torch.float32
-        print(f"Cargando {nombre} ({dt})...")
-        _siglip["torch"] = torch
-        _siglip["dev"] = dev
-        _siglip["dtype"] = dt
-        _siglip["proc"] = AutoProcessor.from_pretrained(nombre)
-        _siglip["model"] = AutoModel.from_pretrained(nombre, torch_dtype=dt).to(dev).eval()
-    with _siglip["torch"].no_grad():
-        inp = _siglip["proc"](images=img, return_tensors="pt").to(_siglip["dev"])
-        if _siglip["dtype"] == _siglip["torch"].float16:
-            inp = {k: (v.half() if v.is_floating_point() else v)
-                   for k, v in inp.items()}
-        v = _siglip["model"].get_image_features(**inp)
-        # transformers >= 5 devuelve un ModelOutput; antes, el tensor directo
-        if not _siglip["torch"].is_tensor(v):
-            v = v.pooler_output
-        v = v[0].float().cpu().numpy().astype(np.float32)
-    return v / (np.linalg.norm(v) + 1e-8)
-
-
-def _liberar_transitorio():
-    """Libera los tensores intermedios de MPS y fuerza gc tras cada foto. No
-    descarga el modelo (eso lo cuida guard_modelo); baja el PICO de memoria por
-    request, que es lo que apretaba la memoria en ejecuciones por lotes."""
-    import gc
-    gc.collect()
-    t = _siglip.get("torch") or _dino.get("torch")
-    if t is not None and t.backends.mps.is_available():
-        t.mps.empty_cache()
-
-
-def caracteristicas(img):
-    partes = [clip.encode([img], convert_to_numpy=True, normalize_embeddings=True)[0]]
-    if "dinov2" in combo:
-        partes.append(dino_vec(img))
-    if "siglip" in combo:
-        partes.append(siglip_vec(img))
-    v = np.concatenate(partes).reshape(1, -1)
-    _liberar_transitorio()
-    return v
-
 
 def nombre_de(k):
     return CATEGORIAS.get(k, {}).get("nombre", k)
-
-
-def clasificar_local(img):
-    feats = caracteristicas(img)
-    proba = clf.predict_proba(feats)[0]
-    # pliega las clases sinónimas del modelo a su categoría canónica (max score)
-    agg = {}
-    for k, p in zip(clases, proba):
-        ck = verificador.FOLD_LOCAL.get(k, k)
-        agg[ck] = max(agg.get(ck, 0.0), float(p))
-    ranking = sorted(agg.items(), key=lambda x: -x[1])
-    fmt = lambda lst: [{"key": k, "nombre": nombre_de(k), "score": round(s, 4)}
-                       for k, s in lst]
-    predichas = [p for p in ranking if p[1] >= UMBRAL] or ranking[:1]
-
-    gravedad = None
-    if sev_model is not None:
-        raw = float(sev_model.predict(feats)[0])
-        # piso, no redondeo: 2.51 es gravedad 2, no 3
-        gravedad = {"value": int(min(GRAV_MAX, max(1, math.floor(raw)))), "raw": round(raw, 2)}
-
-    mixtos = bundle.get("escombros_mixtos")
-    score_mixto = (float(mixtos.predict_proba(
-        clf.named_steps["standardscaler"].transform(feats))[0, 1])
-        if mixtos is not None else None)
-
-    return {
-        "predichas": fmt(predichas),
-        "top5": fmt(ranking[:5]),
-        "probabilidades": fmt(ranking),
-        "gravedad": gravedad,
-        "umbral": UMBRAL,
-        "revision_material": bundle.get("revision_material"),
-        "revision_contenedores": bundle.get("revision_contenedores"),
-        "escombros_mixtos": round(score_mixto, 4) if score_mixto is not None else None,
-    }
 
 
 _pedidos = collections.defaultdict(collections.deque)  # ip -> timestamps
@@ -494,7 +308,7 @@ def _cacheable(respuesta):
         return not respuesta.get("fallo")
     if respuesta.get("modo") == "alto" and "etapa_fallida" in (respuesta.get("analisis_limitaciones") or ()):
         return False
-    if respuesta.get("modo") == "prueba" and respuesta.get("analisis_estado") != "completo":
+    if respuesta.get("modo") == "prueba" and respuesta.get("analisis_estado") == "parcial":
         return False
     if respuesta.get("modo") in ("bajo", "medio") and respuesta.get("analisis_estado") == "parcial":
         return False
@@ -610,17 +424,11 @@ def _calidad_segura(img):
         return None
 
 
-def _corroborar_reciclables(img):
-    import revision_reciclables
-    return revision_reciclables.corroborar(img, _dino.get("model"))
-
-
-def _procesar_prueba(img, local, perfil, verificar, contexto):
+def _procesar_prueba(img, perfil, verificar, contexto):
     confirmadas, dudas, lector = {}, {}, None
     if verificar:
         confirmadas, dudas, lector = prueba_completo.clasificar(
-            img, local, CATEGORIAS, perfil.verificadores, contexto=contexto,
-            corroborar_reciclables=_corroborar_reciclables)
+            img, CATEGORIAS, perfil.verificadores, contexto=contexto)
     fuentes_para_herraje = lector.pop('_fuentes_para_herraje', []) if lector else []
     elementos, problemas = [], []
     for key, fuentes in confirmadas.items():
@@ -638,7 +446,7 @@ def _procesar_prueba(img, local, perfil, verificar, contexto):
               'descartados_por_foto': [], 'foto_valida': None,
               'foto_valida_estado': 'no_evaluado' if contexto else 'sin_contexto',
               'descripcion': ', '.join(c['nombre'] for c in problemas) or None,
-              'calidad_foto': _calidad_segura(img), 'detalle': {'modelo_local': local,
+              'calidad_foto': _calidad_segura(img), 'detalle': {
                   'verificacion': {'activa': lector is not None,
                                    'verificadores': [lector] if lector is not None else []}}}
     if lector and lector.get('semaforo'):
@@ -665,9 +473,8 @@ def _procesar_prueba(img, local, perfil, verificar, contexto):
     if fuentes_para_herraje:
         elementos = salida['elementos_detectados']
         actuales = {e['key'] for e in elementos}
-        locales = {p['key'] for p in local.get('predichas') or []}
         apoyo = perfil.verificadores[2]
-        nuevos = prueba_completo.corroborar_cuerpo_humedos(apoyo, img, actuales, locales)
+        nuevos = prueba_completo.corroborar_cuerpo_humedos(apoyo, img, actuales)
         if nuevos != actuales:
             lateral = 'contenedor_humedos_lateral'
             salida['elementos_detectados'] = [e for e in elementos if e['key'] in nuevos]
@@ -675,6 +482,8 @@ def _procesar_prueba(img, local, perfil, verificar, contexto):
                                                     'fuentes': [*fuentes_para_herraje, apoyo], 'gravedad': None})
             salida['posibles'] = [e for e in salida['posibles'] if e['key'] != lateral]
             salida['en_duda'] = [k for k in salida['en_duda'] if k != lateral]
+    if lector and '_revision_color' in lector:
+        salida['detalle']['verificacion']['verificadores'].append(lector.pop('_revision_color'))
     salida.update(verificador.costo_total(con_estado=True, con_traza=True))
     salida.update(verificador.tokens_total(desglose=True))
     return modos.completar(salida)
@@ -703,376 +512,28 @@ def procesar(datos, contexto, verificar):
     verificador.costo_reset()
     verificador.tokens_reset()
     img = _abrir_imagen(datos)
-    local = clasificar_local(img)
-    activar = (verificador.disponible() if verificar == "auto"
-               else verificar not in ("0", "false", "no"))
-    sin_cuota = activar and verificador.disponible() and not _hay_cuota()
-    if sin_cuota:
-        activar = False
-
     perfil = modos.perfil_actual()
-    if perfil and perfil.modo == 'prueba':
-        return _procesar_prueba(img, local, perfil, activar and verificador.disponible(), contexto)
+    if perfil is None or perfil.modo != "prueba":
+        with modos.usar(PERFILES["prueba"]):
+            return _clasificar_foto(img, contexto, verificar)
+    return _clasificar_foto(img, contexto, verificar)
 
-    if activar and verificador.disponible():
-        veri = verificador.verificar(img, CATEGORIAS, local, contexto)
-        perfil = modos.perfil_actual()
-        if perfil.especialista if perfil else CONTENEDORES_ESPECIALISTA:
-            veri = dict(veri, inventario_contenedores=verificador.verificar_contenedores(datos))
-        categorias = veri["confirmadas"]
-        en_duda = veri["en_duda"]
-        ctx_cats = veri["categorias_contexto"]
-        descripcion = veri["descripcion"]
-        # None = no se pudo juzgar (sin contexto, o los modelos no coincidieron)
-        foto_valida = veri.get("foto_valida")
-        posibles = veri.get("posibles") or []
-        # Si el estado no vino (respuesta vieja o incompleta), se deduce del
-        # booleano en vez de asumir "sin_contexto": eso daría un par imposible
-        # como foto_valida=True con estado "sin_contexto".
-        foto_estado = veri.get("foto_valida_estado") or (
-            "corresponde" if foto_valida is True else
-            "no_corresponde" if foto_valida is False else "sin_contexto")
-    else:
-        if sin_cuota:
-            motivo = MOTIVO_CUOTA
-        elif not verificador.disponible():
-            motivo = "falta OPENROUTER_API_KEY"
-        else:
-            motivo = "desactivada por parámetro"
-        veri = {"activa": False, "motivo": motivo}
-        categorias = [{"key": p["key"], "nombre": p["nombre"],
-                       "gravedad": (local["gravedad"] or {}).get("value"),
-                       "fuentes": ["modelo_local"]}
-                      for p in local["predichas"] if p["key"] != "sin_problema"]
-        en_duda, ctx_cats, descripcion, foto_valida = [], [], None, None
-        posibles = []
-        # Sin verificación no se evaluó la foto: decirlo, para que nadie
-        # interprete el null como "la foto sirve".
-        foto_estado = "no_evaluado"
 
-    # El veredicto primero; todo lo interno queda en "detalle".
-    problemas = [c for c in categorias if c["key"] not in verificador.PRESENCIA]
-    # fuentes se guarda en el objeto interno para que _publica pueda filtrar
-    # lo solo-local; el serializador lo saca antes de publicar.
-    elementos = [{"key": c["key"], "nombre": c["nombre"],
-                  "fuentes": c.get("fuentes") or []}
-                 for c in categorias if c["key"] in verificador.PRESENCIA]
-
-    # Si la foto NO corresponde a lo que el vecino contó, no se puede reportar
-    # lo que se vea en ella: sería abrir un reclamo por algo que el vecino no
-    # pidió, mirando una foto que ya dijimos que no sirve. Los hallazgos no se
-    # tiran (quedan en descartados, con el motivo), pero no son el veredicto.
-    # POSIBLES: todo lo que PODRÍA ser un reporte pero no está confirmado. Se
-    # devuelve siempre, incluso cuando no hay nada definitivo: es justamente
-    # ahí donde le sirve a quien consume la API, para repreguntarle al vecino
-    # en vez de recibir una respuesta vacía. Cada uno dice de dónde salió.
-    for p in posibles:
-        p.setdefault("origen", "foto")
-    vistos_pos = {p["key"] for p in posibles}
-    # lo que el contexto sugiere y la foto no confirmó también es un posible
-    for c in ctx_cats:
-        if c.get("key") and c["key"] not in vistos_pos:
-            vistos_pos.add(c["key"])
-            posibles.append({
-                "key": c["key"], "nombre": c["nombre"],
-                "gravedad": None, "fuentes": ["contexto_vecinal"],
-                "origen": "contexto_vecinal",
-                "respaldo_visual": c.get("respaldo_visual"),
-            })
-
-    # FUSIÓN ESCOMBROS: si el modelo local está prácticamente seguro
-    # (>= FUSION_ESCOMBROS_UMBRAL) de que hay escombros y algún verificador
-    # vio la misma pila de bolsas (recoleccion confirmada), el material lo
-    # decide el especialista. Dos situaciones:
-    # (a) escombros NO estaba confirmado: entra a problemas con las fuentes
-    #     de esa pila más el local, marcado con reclasificado_por.
-    # (b) escombros YA estaba confirmado (p. ej. vía la segunda mirada): no
-    #     se agrega nada, pero la demotion de abajo aplica igual. Antes este
-    #     caso se salteaba entero y la misma pila salía DOBLE (recoleccion +
-    #     escombros), con una descripción que podía seguir negando escombros.
-    # Con escombros alto y recolección baja, la pila se reclasifica. Los pesos
-    # revisados permiten además el caso mixto, conservando recolección. Siempre
-    # hace falta una pila corroborada por los verificadores y cumplir los vetos.
-    if FUSION_ESCOMBROS and activar:
-        prob_local = {p["key"]: p["score"]
-                      for p in local.get("probabilidades") or []}
-        esc_local = prob_local.get("retiro_escombros", 0.0)
-        rec = next((c for c in problemas if c["key"] == "recoleccion"), None)
-        # CORROBORACIÓN DE PILA: la fusión exige que los VLM confirmen que hay
-        # una PILA real en la escena (no una foto cualquiera). Antes solo valía
-        # recoleccion, pero una pila que los VLM leen como VOLUMINOSOS
-        # (retiro_muebles) también es una pila real: V154 daba escombros_local
-        # 1.000 / reco 0.001, pero los VLM la clasificaron como muebles, así que
-        # la fusión NO inyectaba escombros por una tecnicalidad. La confianza del
-        # modelo local (+ el guardia de ambivalencia reco<=0.1/0.2) sigue siendo
-        # el filtro; la pila (recoleccion O muebles) es solo la corroboración.
-        pila = rec or next(
-            (c for c in problemas if c["key"] == "retiro_muebles"), None)
-        ya_esta = any(c["key"] == "retiro_escombros" for c in problemas)
-        # LA FIRMA DEL RESCATE NOCTURNO ES "escombros Y NO recoleccion". El
-        # score de escombros solo NO alcanza para inyectar: medido sobre la
-        # ronda de agosto, los dos falsos positivos revisados a mano (bolsas
-        # blandas de día, cajas junto a un cesto) daban escombros 1.000 y
-        # 0.999 CON recoleccion 0.640 y 0.982; los verdaderos (revisados o
-        # de la ronda 1 nocturna) dan recoleccion 0.000-0.164. Un umbral de
-        # escombros no los separa (los FP puntúan MÁS que los TP); la
-        # ambivalencia del propio modelo local sí, 5/5 en los casos
-        # revisados con los pesos anteriores. La ruta mixta de abajo exige los
-        # nuevos cabezales, que también se validaron contra esos negativos.
-        # Si una pasada dirigida ya adjudicó los escombros (por ejemplo la
-        # validación cruzada: los otros modelos miraron ESE objeto y dijeron
-        # que no está), la fusión NO los vuelve a inyectar por la ventana
-        # marcados como "reclasificado_por: modelo_local" (hallazgo de codex).
-        _esc_adjudicado = "retiro_escombros" in set(
-            veri.get("adjudicadas_dirigidas") or [])
-        # GUARDA PODA: si los verificadores confirmaron retiro_poda, la pila es
-        # materia vegetal (ramas, fardos, bolsas de poda), no escombros. El
-        # modelo local a veces puntúa escombros 1.000 sobre una pila de poda con
-        # bolsas negras (M020: poda confirmada por los 3 VLM, local escombros
-        # 1.000/recoleccion 0.000 -> la fusión inyectaba escombros). La poda y
-        # los escombros son flujos distintos: con poda confirmada no se inyecta.
-        _poda_confirmada = any(c["key"] == "retiro_poda" for c in problemas)
-        _reco_local = prob_local.get("recoleccion", 1.0)
-        # nivel confiado (>=0.95, reco<=0.2) O nivel de rescate (>=0.70,
-        # reco<=0.1, más estricto): ver la nota de los umbrales arriba.
-        _esc_confiado = (esc_local >= FUSION_ESCOMBROS_UMBRAL
-                         and _reco_local <= FUSION_ESCOMBROS_RECO_BAJA)
-        _esc_rescate = (esc_local >= FUSION_ESCOMBROS_UMBRAL_RESCATE
-                        and _reco_local <= FUSION_ESCOMBROS_RECO_RESCATE)
-        # El rechazo dirigido de los VLM (_esc_adjudicado) veta la inyección,
-        # SALVO el caso ACOTADO de V154: nivel CONFIADO (>=0.95) con una pila que
-        # los VLM sólo vieron como MUEBLES (rec is None, ni siquiera la llamaron
-        # recoleccion). Ahí su "no" dirigido no es informativo: no ven escombros
-        # embolsados (techo probado) y ni reconocieron una pila de bolsas. Con
-        # recoleccion CONFIRMADA el rechazo dirigido SÍ se respeta (protege el FP
-        # tipo bolsas-blandas/comida donde el "no" dirigido sí vale). La poda
-        # veta AMBOS niveles siempre (M020).
-        _veto_dirigido = _esc_adjudicado and not (_esc_confiado and rec is None)
-        # Los cabezales revisados separan las bolsas domésticas de los restos
-        # de obra también cuando hay cartón independiente. Los pesos anteriores
-        # no habilitan esta ruta: sus falsos positivos motivaron el veto mixto.
-        _esc_mixto = (local.get("revision_material") == "escombros-preservacion-20260906"
-                      and (local.get("escombros_mixtos") or 0) >= .95
-                      and esc_local >= FUSION_ESCOMBROS_UMBRAL
-                      and _reco_local >= .95 and rec is not None)
-        _dispara_fusion = ((_esc_confiado or _esc_rescate or _esc_mixto)
-                           and pila is not None and not _poda_confirmada
-                           and not _veto_dirigido)
-        if _dispara_fusion:
-            agrego_escombros = False
-            if not ya_esta:
-                fuentes_esc = ["modelo_local"] + [
-                    f for f in (pila.get("fuentes") or []) if f != "modelo_local"]
-                problemas.append({
-                    "key": "retiro_escombros",
-                    "nombre": CATEGORIAS.get("retiro_escombros", {}).get(
-                        "nombre", "retiro_escombros"),
-                    "gravedad": pila.get("gravedad"),
-                    "fuentes": fuentes_esc,
-                    "reclasificado_por": "modelo_local",
-                })
-                agrego_escombros = True
-            solo_escombros = (prob_local.get("recoleccion", 1.0)
-                              <= FUSION_ESCOMBROS_RECO_BAJA)
-            if solo_escombros and rec is not None:
-                problemas = [c for c in problemas if c["key"] != "recoleccion"]
-                if "recoleccion" not in vistos_pos:
-                    vistos_pos.add("recoleccion")
-                    posibles.append(dict(
-                        rec, origen="foto",
-                        motivo="la pila de bolsas fue reclasificada como "
-                               "escombros; basura común casi no se detecta"))
-            # La descripción la redactó el árbitro con lo que vieron los
-            # verificadores ("bolsas de residuos"); sin esta nota quedaría
-            # contradiciendo al veredicto reclasificado. Y si el árbitro
-            # negó escombros ("no se identifican escombros"), esa frase
-            # quedó obsoleta: se quita antes de agregar la nota. En
-            # castellano de vecino, sin claves internas. Solo se toca la
-            # descripción cuando la fusión cambió el veredicto (agregó
-            # escombros o bajó recoleccion): con escombros ya confirmado y
-            # pila mixta, la descripción vigente ya cuenta las dos cosas.
-            # solo se reescribe la descripción cuando la fusión CAMBIÓ algo:
-            # agregó escombros, o demotó recoleccion de verdad (rec presente).
-            # Con muebles-only y escombros ya confirmado no cambia nada y la
-            # nota "las bolsas" sería falsa (hallazgo de codex).
-            if agrego_escombros or (solo_escombros and rec is not None):
-                if descripcion:
-                    # También "cascote" y "material de obra": el árbitro niega
-                    # escombros con esas palabras ("no hay evidencia clara de
-                    # cascote") y la frase quedaría contradiciendo la nota.
-                    _niega = re.compile(r"escombro|cascote|material(?:es)? de obra",
-                                        re.IGNORECASE)
-                    frases = [f for f in re.split(r"(?<=[.!?])\s+", descripcion)
-                              if f and not _niega.search(f)]
-                    descripcion = " ".join(frases)
-                # La nota NO afirma lo que nadie puede ver en la foto: dice
-                # que las bolsas PARECEN de obra y que hay que confirmarlo.
-                # El caso que lo obligó (U035) es una pila chica y lejana al
-                # atardecer donde el texto anterior ("el análisis del material
-                # indica que las bolsas contienen escombros de obra") sonaba a
-                # peritaje y no se sostenía mirando la foto.
-                nota = ("Por su forma y su porte, las bolsas parecen contener "
-                        "escombros de obra y no basura domiciliaria común; "
-                        "conviene confirmarlo en el lugar." if solo_escombros
-                        else "Entre las bolsas parece haber también escombros "
-                        "de obra; conviene confirmarlo en el lugar.")
-                descripcion = (descripcion.rstrip() + " " + nota
-                               if descripcion else nota)
-
-    # MISMAS BOLSAS, DOS CATEGORÍAS: con escombros confirmado por los
-    # verificadores, una recoleccion sostenida por UN solo modelo de visión
-    # cuya evidencia solo nombra bolsas o sacos (ningún otro residuo) es casi
-    # siempre la MISMA pila leída dos veces: el modelo que la ve como basura
-    # no sabe que son escombros, así que la instrucción de la rúbrica de no
-    # duplicar no lo alcanza. Caso real: dos sacos densos con polvo,
-    # escombros confirmado por dos verificadores, y el tercero votando "dos
-    # bolsas de residuos" sobre los mismos bultos. Con DOS modelos viendo
-    # basura común, o con la evidencia nombrando otra cosa además de las
-    # bolsas (cajas, cartones, restos sueltos, comida), no se toca nada: las
-    # escenas mixtas son legítimas y protegidas.
-    rec_dup = next((c for c in problemas if c["key"] == "recoleccion"), None)
-    if rec_dup is not None and any(c["key"] == "retiro_escombros"
-                                   for c in problemas):
-        vlm_rec = [f for f in (rec_dup.get("fuentes") or [])
-                   if f != "modelo_local"]
-        # Confirmar que existe un saco no confirma basura domiciliaria. Si el
-        # mismo revisor lo clasificó como obra y la repregunta vuelve a nombrar
-        # cemento/escombros, ese voto no demuestra una segunda pila común.
-        for v in veri.get("verificadores") or []:
-            keys_v = {c.get("key") for c in v.get("categorias") or []}
-            if "retiro_escombros" not in keys_v or "recoleccion" in keys_v:
-                continue
-            for q in veri.get("repreguntas") or []:
-                if q.get("key") != "recoleccion":
-                    continue
-                for respuesta in q.get("respuestas") or []:
-                    material = verificador._sin_negado(respuesta.get("que_es") or "")
-                    if (respuesta.get("modelo") == v.get("modelo")
-                            and respuesta.get("veredicto") == "presente"
-                            and re.search(r"\bescombro\w*\b|\bcemento\b|material de obra", material)):
-                        vlm_rec = [f for f in vlm_rec if f != v.get("modelo")]
-        evid_rec = ""
-        for v in (veri.get("verificadores") or []):
-            if vlm_rec and v.get("modelo") == vlm_rec[0]:
-                for c in v.get("categorias") or []:
-                    if c.get("key") == "recoleccion":
-                        evid_rec = verificador._norm_texto(
-                            c.get("evidencia") or "")
-        solo_bolsas = bool(
-            len(vlm_rec) == 1
-            and re.search(r"\bbolsas?\b|\bsacos?\b", evid_rec)
-            and not re.search(r"caja|carton|papel|envoltorio|suelt|desparram|"
-                              r"restos|comida|panal|organic|mezcla|botella|"
-                              r"envase|lata\b|latas\b", evid_rec))
-        if solo_bolsas:
-            problemas = [c for c in problemas if c["key"] != "recoleccion"]
-            if "recoleccion" not in vistos_pos:
-                vistos_pos.add("recoleccion")
-                posibles.append(dict(
-                    rec_dup, origen="foto",
-                    motivo="las bolsas descritas parecen ser los mismos sacos "
-                           "ya reportados como escombros"))
-
-    descartados = []
-    if foto_valida is False:
-        # La foto no muestra lo que el vecino reclamó: lo que vieron los
-        # modelos es OTRA cosa, no lo que él vino a reportar. Se guarda pero
-        # no se reporta, y el reclamo se arma con lo que dijo el vecino.
-        if problemas:
-            descartados = [dict(c, motivo_descarte="la foto no corresponde a lo "
-                                "que el vecino reportó") for c in problemas]
-            # No se reportan, pero siguen siendo cosas que podrían ser un
-            # reporte: van a posibles marcadas con su origen, para que se
-            # entienda que salieron de una foto que no venía al caso.
-            for c in descartados:
-                if c["key"] not in vistos_pos:
-                    vistos_pos.add(c["key"])
-                    posibles.append(dict(c, origen="foto_no_relacionada"))
-        problemas = list(veri.get("por_contexto") or [])
-        if isinstance(veri, dict) and veri.get("confirmadas"):
-            veri = dict(veri, confirmadas=[c for c in veri["confirmadas"]
-                                           if c["key"] in verificador.PRESENCIA],
-                        descartadas_por_foto=[c for c in veri["confirmadas"]
-                                              if c["key"] not in verificador.PRESENCIA])
-
-    gravedades = [c["gravedad"] for c in problemas if c.get("gravedad")]
-    salida = {
-        "version": VERSION_API,
-        # Costo real en USD de las llamadas a OpenRouter de esta foto (0 si no
-        # hubo verificación). _publica() lo deja pasar como campo aditivo.
-        "costo_api": 0,
-        # Sobre el objeto INTERNO. _publica() recalcula los dos sobre lo que
-        # queda visible después de filtrar lo solo-local, y ahí valen las
-        # invariantes del contrato: hay_problema == bool(problemas) y
-        # hay_reclamo == bool(problemas or categorias_contexto).
-        "hay_problema": bool(problemas),
-        "hay_reclamo": bool(problemas) or bool(ctx_cats),
-        "gravedad_maxima": max(gravedades) if gravedades else None,
-        "problemas": problemas,
-        "descripcion": descripcion,
-        "categorias_contexto": ctx_cats,
-        "foto_valida": foto_valida,
-        "foto_valida_estado": foto_estado,
-        "descartados_por_foto": descartados,
-        # Lo que vio UNA sola fuente. No es un problema confirmado: se ofrece
-        # para que el consumidor repregunte, no para reportarlo como un hecho.
-        "posibles": posibles,
-        "elementos_detectados": elementos,
-        "en_duda": en_duda,
-        # Legibilidad de la foto. Es informativa: no filtra ni degrada nada
-        # (ver verificador.calidad_foto, donde está la medición que descarta
-        # usarla como compuerta). Sirve para triar un lote y para revisar el
-        # criterio cuando haya etiquetas nuevas. Va envuelta porque una foto
-        # rara no puede tumbar el análisis entero (hallazgo de codex).
-        "calidad_foto": _calidad_segura(img),
-        "detalle": {"modelo_local": local, "verificacion": veri},
-    }
-    # Patente leída de la chapa del vehículo reportado (dos lectores
-    # coincidentes; ver README). Campo aditivo: ausente cuando no la hay.
-    if veri.get("patente"):
-        salida["patente"] = veri["patente"]
-    if politica_escombros.requiere_revision(salida, contexto):
-        perfil = modos.perfil_actual()
-        if perfil and perfil.modo != "alto" and len(set(perfil.verificadores)) < 2:
-            modos.omitir("alcance_escombros", ("retiro_escombros", "recoleccion"))
-        else:
-            revision = verificador.validar_alcance_escombros(img, contexto)
-
-            def leer_carga():
-                lector = perfil.verificadores[0]
-                evidencia = prueba_completo._carga_de_obra(lector, prueba_completo._vistas(img))
-                return (lector, evidencia) if evidencia else None
-
-            salida = politica_escombros.aplicar(
-                salida, revision, CATEGORIAS,
-                leer_carga if perfil and perfil.modo == "alto" and not contexto else None)
-    if politica_escombros.requiere_obra_servicios(salida):
-        revision_obra = verificador.validar_contexto_obra_servicios(contexto)
-        salida = politica_escombros.aplicar_obra_servicios(salida, revision_obra)
+def _clasificar_foto(img, contexto, verificar):
     perfil = modos.perfil_actual()
-    if perfil and perfil.modo == "alto" and veri.get("activa") is True:
-        salida = revision_omisiones.revisar(img, salida, CATEGORIAS, contexto=contexto)
-        salida = revision_cordon.revisar(img, salida)
-        salida = revision_vereda.revisar(img, salida)
-        salida = revision_fragmentos.revisar(img, salida)
-        salida = revision_ramas.revisar(img, salida, perfil, contexto)
-        veri_actual = dict((salida.get("detalle") or {}).get("verificacion") or {})
-        lecturas = veri_actual.get("verificadores") or []
-        previa = evaluacion_foto.aplicar({"problemas": list(salida.get("problemas") or [])}, lecturas)
-        previa['revision_cordon'] = veri_actual.get('revision_cordon')
-        if verificador.MODELO_PRIORIDAD_COMPARACION and prioridad.requiere_comparacion(previa, lecturas):
-            try:
-                candidatos = prioridad.armar_candidatos(previa, lecturas, CATEGORIAS)
-                veri_actual["prioridad_comparacion"] = verificador.comparar_prioridad(
-                    img, candidatos)
-            except Exception:
-                veri_actual["prioridad_comparacion_error"] = True
-            detalle = dict(salida.get("detalle") or {})
-            detalle["verificacion"] = veri_actual
-            salida["detalle"] = detalle
-    salida["costo_api"] = verificador.costo_total()
-    salida.update(verificador.tokens_total(desglose=True))
-    return modos.completar(salida)
+    if perfil.motivo:
+        raise HTTPException(503, "El modo elegido no está disponible: " + perfil.motivo + ".")
+    motivo = None
+    if verificar in ("0", "false", "no"):
+        motivo = "desactivada por parámetro"
+    elif not verificador.disponible():
+        motivo = "falta OPENROUTER_API_KEY"
+    elif not _hay_cuota():
+        motivo = MOTIVO_CUOTA
+    salida = _procesar_prueba(img, perfil, motivo is None, contexto)
+    if motivo:
+        salida["detalle"]["verificacion"]["motivo"] = motivo
+    return salida
 
 
 def _terminos_prohibidos():
@@ -1107,7 +568,7 @@ def _sanear_motivo(texto):
 
 
 def _publica(r, contexto=""):
-    """Veredicto y diagnóstico local separado de las incidencias confirmadas."""
+    """Publica el veredicto sin exponer diagnósticos internos."""
     veri = (r.get("detalle") or {}).get("verificacion") or {}
     pub = {k: v for k, v in r.items() if k != "detalle"}
 
@@ -1231,18 +692,6 @@ def _publica(r, contexto=""):
                              if isinstance(v.get('evaluacion_foto'), dict) else None),
          **{k: v[k] for k in ('encuadre_higiene', 'aptitud_higiene', 'evaluacion_foto_inicial') if k in v}}
         for v in (veri.get("verificadores") or [])]
-    local = (r.get("detalle") or {}).get("modelo_local") or {}
-    if local.get("probabilidades"):
-        pub["modelo_local"] = {
-            "probabilidades": [{"key": p.get("key"), "nombre": p.get("nombre"),
-                                 "score": p.get("score")}
-                                for p in local["probabilidades"]],
-            "umbral": local.get("umbral"),
-            "revision_material": local.get("revision_material"),
-        }
-        for campo in ("revision_contenedores", "escombros_mixtos"):
-            if local.get(campo) is not None:
-                pub["modelo_local"][campo] = local[campo]
     if veri.get("inventario_contenedores") is not None:
         pub = especialista_contenedores.aplicar(pub, veri["inventario_contenedores"], CATEGORIAS)
     if veri.get('revision_omisiones') is not None:
@@ -1387,14 +836,13 @@ async def guardias(request, call_next):
 
 @app.get("/salud")
 def salud():
-    canonicas = sorted({verificador.FOLD_LOCAL.get(k, k) for k in clases})
-    completo = PERFILES['alto']
+    canonicas = sorted(CATEGORIAS)
+    completo = PERFILES['prueba']
     return {"ok": True, "clases": canonicas,
             "verificacion": bool(completo.motivo is None and completo.verificadores and verificador.api_key()),
             "verificadores": completo.verificadores,
-            "arbitro": verificador.ARBITRO or None,
-            "inventario_contenedores": CONTENEDORES_ESPECIALISTA,
-            "modos_analisis": [p.publico() for p in PERFILES.values()]}
+            "arbitro": None, "inventario_contenedores": False,
+            "modos_analisis": [completo.publico()]}
 
 
 def _saturado():
@@ -1466,29 +914,32 @@ async def _esperar_cupo(huella, tipo="sync"):
             pass
 
 
-async def _perfil_formulario(request, *, admite_prueba=False):
+async def _perfil_formulario(request, *, clasificacion=False):
     if any(k == "modo" or k.startswith("modo[") for k in request.query_params):
         raise HTTPException(422, "Enviá modo como un campo del formulario, no en la consulta de la URL.")
     formulario = await request.form()
     if any(k.startswith("modo[") for k in formulario):
         raise HTTPException(422, "modo debe ser un único valor.")
-    valor = formulario.get("modo", "alto")
-    if not isinstance(valor, str) or valor not in modos.NOMBRES:
-        raise HTTPException(422, "Elegí un modo válido. Si lo omitís se usa Completo.")
-    if valor == 'prueba' and not admite_prueba:
-        raise HTTPException(422, "Completo (prueba) está disponible para clasificar fotos.")
-    perfil = PERFILES[valor]
+    # Traducir las etiquetas antiguas antes de armar la huella o encolar.
+    valor = formulario.get("modo", "prueba")
+    if not isinstance(valor, str) or valor not in {"bajo", "medio", "alto", "prueba"}:
+        raise HTTPException(422, "Elegí un modo válido.")
+    perfil = PERFILES["prueba"]
     if perfil.motivo:
         raise HTTPException(503, "El modo elegido no está disponible: " + perfil.motivo + ".")
-    return perfil
+    if clasificacion:
+        return perfil
+    # Comparaciones y vehículos usan los mismos lectores con sus propias
+    # preguntas. Las reservas de clasificación no cubren esas operaciones.
+    return replace(perfil, reservas_prueba=None, arbitro=perfil.verificadores[2])
 
 
 @app.post("/clasificar")
 @app.post("/clasificar/", include_in_schema=False)
 async def clasificar(request: Request, file: UploadFile = File(...),
                      verificar: str = "auto", contexto: str = Form(""),
-                     modo: Any = Form("alto", description="Modo de análisis: bajo, medio, alto o prueba.")):
-    perfil = await _perfil_formulario(request, admite_prueba=True)
+                     modo: Any = Form("prueba", description="Completo (prueba).")):
+    perfil = await _perfil_formulario(request, clasificacion=True)
     datos = await _leer_acotado(file)
     contexto = (contexto or "").strip()[:CONTEXTO_MAX]
 
@@ -1665,13 +1116,13 @@ def _publica_comparacion(r, perfil):
 @app.post("/comparar/")
 async def comparar_fotos(request: Request, file_a: UploadFile = File(...),
                          file_b: UploadFile = File(...),
-                         modo: Any = Form("alto", description="Modo de análisis: bajo, medio o alto.")):
+                         modo: Any = Form("prueba", description="Completo (prueba).")):
     """¿Las dos fotos muestran la misma escena? Mismo cupo, cola y caché que
     /clasificar; no hay lectura local que publicar."""
     perfil = await _perfil_formulario(request)
     datos_a = await _leer_acotado(file_a)
     datos_b = await _leer_acotado(file_b)
-    if not verificador.disponible():
+    if not verificador.api_key():
         raise _503("la comparación necesita lectores de visión y no hay clave configurada", 30)
     huella = hashlib.sha256(b"comparar\0" + datos_a + b"\0" + datos_b + json.dumps(
         [perfil.modo, perfil.version], separators=(",", ":")).encode()).hexdigest()
@@ -1765,7 +1216,7 @@ def _publica_vehiculo(r, perfil):
 async def vehiculo_fotos(request: Request, file: UploadFile = File(...),
                          file_b: UploadFile | None = File(None),
                          contexto: str = Form(""),
-                         modo: Any = Form("alto", description="Modo de análisis: bajo, medio o alto.")):
+                         modo: Any = Form("prueba", description="Completo (prueba).")):
     """Patente por recorte y veredicto de escena para un reporte de vehículo
     (una o dos fotos). Mismo cupo, cola, techo y caché que /clasificar."""
     perfil = await _perfil_formulario(request)
@@ -1773,7 +1224,7 @@ async def vehiculo_fotos(request: Request, file: UploadFile = File(...),
     if file_b is not None and file_b.filename:
         datos.append(await _leer_acotado(file_b))
     contexto = (contexto or "").strip()[:300]
-    if not verificador.disponible():
+    if not verificador.api_key():
         raise _503("la lectura de vehículos necesita lectores de visión y no hay clave configurada", 30)
     huella = hashlib.sha256(b"vehiculo\0" + b"\0".join(datos) + b"\0" + json.dumps(
         [contexto, perfil.modo, perfil.version], separators=(",", ":")).encode()).hexdigest()
@@ -1825,13 +1276,13 @@ def _lote_sync(datos, contexto):
 @app.post("/vehiculo/lote")
 @app.post("/vehiculo/lote/", include_in_schema=False)
 async def vehiculo_lote_fotos(request: Request, contexto: str = Form(""),
-                              modo: Any = Form("alto", description="Modo de análisis: bajo, medio o alto.")):
+                              modo: Any = Form("prueba", description="Completo (prueba).")):
     """Todas las fotos de un reporte. Devuelve un juego por vehículo con patente,
     con los demás vehículos y chapas desenfocados (JPEG en base64)."""
     perfil = await _perfil_formulario(request)
     datos = await _fotos_numeradas(request)
     contexto = (contexto or "").strip()[:300]
-    if not verificador.disponible() or not vehiculo_lote.disponible():
+    if not verificador.api_key() or not vehiculo_lote.disponible():
         raise _503("la separación de vehículos no está disponible", 30)
     huella = hashlib.sha256(b"lote\0" + b"\0".join(datos) + contexto.encode()).hexdigest()
     if _saturado():
@@ -1967,8 +1418,8 @@ async def _correr_trabajo(t):
 @app.post("/trabajos/")
 async def crear_trabajo(request: Request, file: UploadFile = File(...),
                         verificar: str = "auto", contexto: str = Form(""),
-                        modo: Any = Form("alto", description="Modo de análisis: bajo, medio, alto o prueba.")):
-    perfil = await _perfil_formulario(request, admite_prueba=True)
+                        modo: Any = Form("prueba", description="Completo (prueba).")):
+    perfil = await _perfil_formulario(request, clasificacion=True)
     datos = await _leer_acotado(file)
     contexto = (contexto or "").strip()[:CONTEXTO_MAX]
     huella = modos.identidad(datos, contexto, verificar, perfil)
@@ -2137,7 +1588,6 @@ PAGINA = r"""<!DOCTYPE html>
   .config label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
   select{max-width:100%;min-width:0;padding:9px 30px 9px 12px;border:1px solid var(--line2);
     border-radius:8px;background:var(--surface);color:var(--ink)}
-  #modo-general{width:100%}
   #modo-ayuda,#modo-estado,.modo-nota{font-size:12px;color:var(--muted)}
   #modo-ayuda{margin:0;align-self:center}
   #modo-estado{grid-column:1/-1;margin:0}
@@ -2185,8 +1635,6 @@ PAGINA = r"""<!DOCTYPE html>
   .banda.mal{border-left:3px solid var(--ink)}
   .tarbody{padding:20px;display:flex;flex-direction:column;gap:14px}
   .tarnombre{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .modofoto{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted)}
-  .modofoto select{font-size:13px;flex:1}
   .ctxlabel{display:block;font-size:12px;font-weight:600}
   .ctxfoto{width:100%;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;
     background:var(--surface);color:var(--ink);font-size:14px}
@@ -2285,16 +1733,7 @@ PAGINA = r"""<!DOCTYPE html>
     <p class="ctxhint">Antes de tocar Analizar, podés agregar contexto en cada tarjeta:
       contá lo que no se ve, como olores o presencia de ratas (hasta 2000 caracteres).</p>
     <div class="config">
-      <div><label for="modo-general">Modo de análisis</label>
-        <select id="modo-general" aria-describedby="modo-ayuda" autocomplete="off">
-          <option value="bajo" disabled>Económico (no disponible)</option>
-          <option value="medio" disabled>Equilibrado (no disponible)</option>
-          <option value="alto">Completo</option>
-          <option value="prueba" selected>Completo (prueba)</option>
-        </select>
-      </div>
-      <p id="modo-ayuda">Las fotos empiezan en Completo (prueba), que evalúa categorías y muestra el costo de la API.
-        Completo puede costar más.</p>
+      <p id="modo-ayuda"><b>Completo (prueba)</b> analiza cada foto y muestra el costo de la API.</p>
       <p id="modo-estado" role="status" aria-live="polite"></p>
     </div>
   </section>
@@ -2336,7 +1775,7 @@ PAGINA = r"""<!DOCTYPE html>
           <code class="ruta" data-ep="clasificar"></code>
           <div class="epdesc">Una foto, esperando el resultado en la misma conexión (25-60 s).
             multipart/form-data con <b>file</b> (JPG/PNG/WEBP, máx. 10 MB), <b>contexto</b> opcional
-            (máx. 2000 caracteres) y <b>modo</b>: bajo, medio, alto (predeterminado) o prueba. Ocupado: <code>503</code> con <b>Retry-After</b>.</div></div>
+            (máx. 2000 caracteres) y <b>modo</b> opcional: <code>prueba</code>. Ocupado: <code>503</code> con <b>Retry-After</b>.</div></div>
         <div class="ep1"><span class="met met-post">POST</span>
           <code class="ruta" data-ep="trabajos"></code>
           <div class="epdesc">Mismos campos, respuesta inmediata: <code>202 {"trabajo": id, "estado":
@@ -2362,7 +1801,7 @@ PAGINA = r"""<!DOCTYPE html>
             <b>file_b</b> en multipart/form-data. La respuesta indica <b>misma</b> y explica el <b>motivo</b>.</div></div>
         <div class="ep1"><span class="met met-get">GET</span>
           <code class="ruta" data-ep="salud"></code>
-          <div class="epdesc">Estado del servicio: clases del modelo, si la verificación cruzada está
+          <div class="epdesc">Estado del servicio: categorías de la API, si la verificación cruzada está
             activa y con qué modelos.</div></div>
       </div>
 
@@ -2421,15 +1860,11 @@ const RUTAS={clasificar:O+'/clasificar'+SUF, trabajos:T, consulta:T+'?id=ID',
 document.querySelectorAll('.ruta').forEach(el=>{el.textContent=RUTAS[el.dataset.ep]||'';});
 const GRAV={1:'registro',2:'leve',3:'típico',4:'grave',5:'crítico'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-const nombresModos={bajo:'Económico',medio:'Equilibrado',alto:'Completo',prueba:'Completo (prueba)'};
+const nombresModos={prueba:'Completo (prueba)'};
 const MODO_DEMO='prueba';
 const contextoLimitado=texto=>Array.from(texto.trim()).slice(0,2000).join('');
 let perfilesModos={};
 const modoBloqueado=modo=>perfilesModos[modo]?.disponible===false;
-function opcionesModos(valor){
-  return Object.entries(nombresModos).map(([k,n])=>
-    `<option value="${k}" ${k===valor?'selected':''} ${modoBloqueado(k)?'disabled':''}>${n}${modoBloqueado(k)?' (no disponible)':!perfilesModos[k]?' (sin verificar)':''}</option>`).join('');
-}
 async function actualizarModos(){
   try{
     const r=await fetch(RUTAS.salud,{cache:'no-store',signal:AbortSignal.timeout(10000)});
@@ -2441,30 +1876,18 @@ async function actualizarModos(){
   }catch(e){
     $('#modo-estado').textContent='No pude actualizar los modos disponibles. El servidor comprobará el modo al enviar la foto.';
   }
-  const general=$('#modo-general');
-  const seleccionado=general.value||MODO_DEMO;
-  general.innerHTML=opcionesModos(seleccionado);general.value=seleccionado;
-  document.querySelectorAll('select[data-modo]').forEach(el=>{
-    const valor=el.value;el.innerHTML=opcionesModos(valor);el.value=valor;
-  });
-  if(modoBloqueado(general.value))
-    $('#modo-estado').textContent='El modo elegido no está disponible. Elegí otro o revisá la configuración del servidor.';
-  return perfilesModos;
+  if(modoBloqueado(MODO_DEMO))
+    $('#modo-estado').textContent='Completo (prueba) no está disponible. Revisá la configuración del servidor.';
 }
 actualizarModos();
 window.addEventListener('focus',actualizarModos);
-$('#modo-general').onchange=()=>{
-  const v=$('#modo-general').value;
-  $('#modo-estado').textContent=modoBloqueado(v)?'El modo elegido no está disponible.':'';
-  for(const it of items){if(!it.modoFijo&&it.estado==='espera'){it.modo=v;pintar(it);}}
-};
 
 const SNIP={
  curl:`# una foto, esperando el resultado en la conexión (25-60 s)
-curl -s -F "file=@foto.jpg" -F "modo=alto" -F "contexto=vidrios rotos en la vereda" ${RUTAS.clasificar}
+curl -s -F "file=@foto.jpg" -F "modo=prueba" -F "contexto=vidrios rotos en la vereda" ${RUTAS.clasificar}
 
 # lote: encolar (respuesta inmediata con id)...
-curl -s -F "file=@foto.jpg" -F "modo=alto" -F "contexto=hay ratas" ${T}
+curl -s -F "file=@foto.jpg" -F "modo=prueba" -F "contexto=hay ratas" ${T}
 # ...consultar hasta que esté listo o dé error...
 curl -s "${T}?id=ID"
 # ...y cancelar una que siga en cola
@@ -2474,14 +1897,14 @@ curl -s -X POST "${O}/trabajos/cancelar${SUF}?id=ID"`,
 TRABAJOS = "${T}"
 with open("foto.jpg", "rb") as f:
     t = requests.post(TRABAJOS, files={"file": f},
-                      data={"modo": "alto", "contexto": "vidrios rotos en la vereda"}).json()
+                      data={"modo": "prueba", "contexto": "vidrios rotos en la vereda"}).json()
 while t["estado"] not in ("listo", "error"):
     time.sleep(4)
     t = requests.get(TRABAJOS, params={"id": t["trabajo"]}).json()
 print(t.get("resultado") or t)`,
  js:`const fd = new FormData();
 fd.append("file", fileInput.files[0]);
-fd.append("modo", "alto"); // bajo, medio, alto o prueba
+fd.append("modo", "prueba");
 fd.append("contexto", "vidrios rotos en la vereda"); // opcional, por foto
 let t = await (await fetch("${T}", { method: "POST", body: fd })).json();
 while (t.estado !== "listo" && t.estado !== "error") {
@@ -2539,7 +1962,7 @@ function agregar(lista,modoElegido=null,contextoInicial=''){
     if(!f.type.startsWith('image/')){rechazadas++;continue;}
     const it={n:++seq,file:f,estado:'espera',trabajo:null,resultado:null,detalle:'',
               posicion:null,reenvios:0,reenvios404:0,card:null,nota:'',noAntes:null,ctx:'',armada:false,
-              tProc:null,tFin:null,dur:null,modo:modoElegido||$('#modo-general').value||MODO_DEMO,modoFijo:null};
+              tProc:null,tFin:null,dur:null,modo:MODO_DEMO,modoFijo:null};
     it.ctx=contextoInicial;
     items.push(it);crearTarjeta(it);pintar(it);
   }
@@ -2574,10 +1997,6 @@ function crearTarjeta(it){
     if(limite!==ctxi.value.trim())ctxi.value=limite;
     it.ctx=ctxi.value;
   };
-  const modo=document.createElement('label');modo.className='modofoto';
-  modo.innerHTML=`Modo de esta foto <select data-modo aria-label="Modo de análisis de ${esc(it.file.name)}">${opcionesModos(it.modo)}</select><span class="modo-nota"></span>`;
-  modo.querySelector('select').onchange=e=>{if(!it.modoFijo&&it.estado==='espera'){it.modo=e.target.value;pintar(it);}};
-  cuerpo.insertBefore(modo,cuerpo.querySelector('.tarres'));
   cuerpo.insertBefore(ctxi,cuerpo.querySelector('.tarres'));
   el.appendChild(mini);el.appendChild(banda);el.appendChild(cuerpo);
   it.card=el;$('#tarjetas').appendChild(el);
@@ -2763,9 +2182,6 @@ function etaTexto(puesto){
 }
 
 function pintar(it){
-  const selectorModo=it.card.querySelector('.modofoto select');
-  selectorModo.value=it.modoFijo||it.modo;selectorModo.disabled=!!it.modoFijo||it.estado!=='espera';
-  it.card.querySelector('.modo-nota').textContent=modoBloqueado(selectorModo.value)?'No disponible':'';
   const banda=it.card.querySelector('.banda');
   const mini=it.card.querySelector('.miniatura');
   const res=it.card.querySelector('.tarres');
@@ -2833,9 +2249,9 @@ function pintar(it){
       res.insertAdjacentHTML('beforeend','<div class="tardesc">Descargá el JSON para conciliar el consumo antes de volver a analizar.</div>');
     }else{
       const nuevo=document.createElement('div');nuevo.className='reanalisar';
-      nuevo.innerHTML=`<label>Modo del nuevo análisis <select data-modo>${opcionesModos(it.modoFijo||it.modo)}</select></label><p>Un nuevo análisis puede volver a consumir la API. El resultado anterior se conserva.</p><button class="btn">Volver a analizar</button>`;
+      nuevo.innerHTML=`<p>Un nuevo análisis puede volver a consumir la API. El resultado anterior se conserva.</p><button class="btn">Volver a analizar</button>`;
       nuevo.querySelector('button').onclick=()=>{
-        const elegido=nuevo.querySelector('select').value;
+        const elegido=MODO_DEMO;
         if(modoBloqueado(elegido))return;
         agregar([it.file],elegido,it.ctx);items[items.length-1].armada=true;
         iniciado=true;bombear();arrancarPoll();
@@ -3072,10 +2488,6 @@ function renderResultado(d){
       ?`<div class="voto"><b>${esc(x.modelo)}</b>: ${(x.categorias||[]).length?esc(x.categorias.map(c=>c.key.replace(/_/g,' ')).join(', ')):'sin hallazgos'}${x.descripcion?' · '+esc(x.descripcion):''}</div>`
       :`<div class="voto"><b>${esc(x.modelo)}</b>: no respondió</div>`).join('');
   if(!d.verificacion_activa)det+=`<div class="voto">Sin verificación cruzada (${esc(d.verificacion_motivo||'desactivada')}): no hay resultado confiable.</div>`;
-  if((d.modelo_local?.probabilidades||[]).length){
-    det+='<h4 class="mini">Modelo local</h4><div class="voto">Puntuaciones del clasificador, no porcentajes de certeza ni incidencias confirmadas.</div>';
-    det+=(d.modelo_local.probabilidades||[]).map(p=>`<div class="voto">${esc(p.nombre||p.key)}: ${esc(Number(p.score).toFixed(4))}</div>`).join('');
-  }
   det+=resultadoJSON(d);
   // La descripción y los avisos quedan a la vista; el detalle largo (posibles,
   // modelos, materiales, JSON) va plegado.
@@ -3202,6 +2614,6 @@ PERFILES = modos.cargar(verificador, globals())
 
 
 if __name__ == "__main__":
-    estado = "activa" if verificador.disponible() else "desactivada (sin OPENROUTER_API_KEY)"
+    estado = "activa" if salud()["verificacion"] else "desactivada (revisá la clave y los lectores)"
     print(f"Ojo Urbano -> http://{HOST}:{PORT}  ·  verificación {estado}")
     uvicorn.run(app, host=HOST, port=PORT)

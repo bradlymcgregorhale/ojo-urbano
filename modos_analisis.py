@@ -13,8 +13,7 @@ import re
 import threading
 from types import MappingProxyType
 
-NOMBRES = {'bajo': 'Económico', 'medio': 'Equilibrado', 'alto': 'Completo',
-           'prueba': 'Completo (prueba)'}
+NOMBRES = {'prueba': 'Completo (prueba)'}
 IDENTIFICADOR = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.:-]+$')
 _TOPE_PRUEBA = Decimal('0.01')
 _DECISION_PRUEBA = 'prueba_decision'
@@ -108,59 +107,31 @@ def cargar(verificador, opciones_servidor, entorno=None):
                 if k.isupper() and type(v) in (bool, int, float, str, type(None))
                 and not any(x in k for x in ('KEY', 'URL', 'ARBITRO'))
                 and not k.startswith('_')}
-    opciones.update({k: v for k, v in opciones_servidor.items()
-                     if k.startswith(('FUSION_', 'CONTENEDORES_'))
-                     and type(v) in (bool, int, float, str, type(None))})
-    perfiles = {}
-    for modo, cantidad in (('bajo', 1), ('medio', 2), ('alto', 3), ('prueba', 3)):
-        nombre = 'VERIFICADORES_' + modo.upper()
-        motivo = None
-        reservas = None
-        if nombre in env:
-            modelos = tuple(m.strip() for m in env[nombre].split(','))
-            if (len(modelos) != cantidad or len(set(modelos)) != cantidad
-                    or any(not IDENTIFICADOR.fullmatch(m) for m in modelos)):
-                motivo = 'configuracion_invalida'
-        elif modo == 'alto':
-            modelos = tuple(verificador.VERIFICADORES)
-        else:
-            modelos, motivo = (), 'no_configurado'
-        if modo == 'prueba' and 'PRUEBA_RESERVAS_USD' in env:
-            try:
-                reservas = _leer_reservas_prueba(env['PRUEBA_RESERVAS_USD'])
-            except (ArithmeticError, ValueError, TypeError):
-                motivo = 'configuracion_invalida'
-        arbitro = '' if modo in {'bajo', 'prueba'} else verificador.ARBITRO
-        foto = bool(modo == 'alto' and verificador.ARBITRO_VE_FOTO)
-        confirma = bool(modo == 'alto' and verificador.ARBITRO_CONFIRMA)
-        especialista = bool(modo == 'alto' and opciones_servidor.get('CONTENEDORES_ESPECIALISTA'))
-        efectivas = dict(opciones)
-        if modo != 'alto':
-            efectivas = {k: v for k, v in efectivas.items() if not k.startswith('CONTENEDORES_')}
-        efectivas['OPENROUTER_MODELOS_MIN_1000'] = leer_modelos(
-            'OPENROUTER_MODELOS_MIN_1000', entorno=env)
-        efectivas['LECTORES_CHAPA'] = leer_modelos('LECTORES_CHAPA', entorno=env)
-        if modo == 'alto':
-            efectivas.update({k: leer_modelos(k, ausente=None, entorno=env)
-                              for k in CONFIG_MODELOS_ALTO})
-        if modo != 'bajo':
-            efectivas['ARBITRO_VOTOS'] = verificador.ARBITRO_VOTOS
-            efectivas['ARBITRO_SIN_RAZONAMIENTO'] = verificador.ARBITRO_SIN_RAZONAMIENTO
-        datos = [base.hexdigest(), modo, modelos, arbitro, foto, confirma,
-                 especialista, efectivas, motivo]
-        if especialista:
-            import especialista_contenedores as e
-            datos.append(hashlib.sha256(Path(e.__file__).read_bytes()).hexdigest())
-        if modo == 'prueba':
-            datos.append(hashlib.sha256((raiz / 'prueba_completo.py').read_bytes()).hexdigest())
-            if reservas is not None:
-                for archivo in ('revision_reciclables.py', 'reciclables_regional.npz'):
-                    datos.append(hashlib.sha256((raiz / archivo).read_bytes()).hexdigest())
-            if reservas is not None:
-                datos.append({k: str(v.normalize()) for k, v in reservas.items()})
-        version = hashlib.sha256(json.dumps(datos, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
-        perfiles[modo] = Perfil(modo, modelos, arbitro, foto, confirma, especialista, version, motivo, reservas)
-    return MappingProxyType(perfiles)
+    opciones["OPENROUTER_MODELOS_MIN_1000"] = leer_modelos("OPENROUTER_MODELOS_MIN_1000", entorno=env)
+    opciones["LECTORES_CHAPA"] = leer_modelos("LECTORES_CHAPA", entorno=env)
+    base.update((raiz / "prueba_completo.py").read_bytes())
+    nombre = "VERIFICADORES_PRUEBA"
+    motivo = None
+    modelos = ()
+    if nombre not in env:
+        motivo = "no_configurado"
+    else:
+        modelos = tuple(m.strip() for m in env[nombre].split(","))
+        if (len(modelos) != 3 or len(set(modelos)) != 3
+                or any(not IDENTIFICADOR.fullmatch(m) for m in modelos)):
+            modelos, motivo = (), "configuracion_invalida"
+    reservas = None
+    if "PRUEBA_RESERVAS_USD" in env:
+        try:
+            reservas = _leer_reservas_prueba(env["PRUEBA_RESERVAS_USD"])
+        except (ArithmeticError, ValueError, TypeError):
+            motivo = "configuracion_invalida"
+    datos = [base.hexdigest(), "prueba", modelos, opciones, motivo]
+    if reservas is not None:
+        datos.append({k: str(v.normalize()) for k, v in reservas.items()})
+    version = hashlib.sha256(json.dumps(datos, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
+    perfil = Perfil("prueba", modelos, "", False, False, False, version, motivo, reservas)
+    return MappingProxyType({"prueba": perfil})
 
 
 @dataclass
@@ -381,11 +352,17 @@ def completar(salida):
         estado = 'parcial' if incompleto else 'completo'
     if fallo_tecnico:
         limites.append('etapa_fallida')
-        if (p.modo == 'prueba' and veri.get('revision_ramas_fallo')
-                and r.fallos <= {'rama_desprendida', 'respuesta_dirigida'}
-                and not r.limites_costo and not _fallos_en(datos_fallos)
+        if (p.modo == 'prueba' and not _fallos_en(datos_fallos)
                 and not veri.get('ruteo_contexto_fallo') and not arbitraje_pendiente and not fragmentos_pendientes):
-            limites.append('solo_revision_ramas_pendiente')
+            if (veri.get('revision_ramas_fallo') and not r.limites_costo
+                    and r.fallos <= {'rama_desprendida', 'respuesta_dirigida'}):
+                limites.append('solo_revision_ramas_pendiente')
+            # La consulta opcional no se inicia si ya había una limitación de costo.
+            # Su consumo pendiente no invalida los servicios ya verificados.
+            elif ('revision_color_nocturno' in r.fallos and not veri.get('revision_ramas_fallo')
+                  and r.fallos <= {'revision_color_nocturno', 'prueba_tipos'}
+                  and r.limites_costo <= {'costo_api_sin_conciliar'}):
+                limites.append('solo_revision_color_pendiente')
     if arbitraje_pendiente:
         limites.append('revision_pendiente')
     if veri.get('ruteo_contexto_fallo'):

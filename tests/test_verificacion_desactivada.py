@@ -43,19 +43,13 @@ class GuardasDirigidas(unittest.TestCase):
         import verificador as V
         import revision_omisiones as O
         datos = io.BytesIO(); Image.new('RGB', (40, 60), 'gray').save(datos, format='JPEG')
-        local = {'predichas': [{'key': 'reparacion_cordon', 'nombre': 'Cordón'},
-                              {'key': 'reparacion_vereda', 'nombre': 'Vereda'}],
-                 'probabilidades': [{'key': 'reparacion_cordon', 'score': .99},
-                                   {'key': 'reparacion_vereda', 'score': .99}],
-                 'gravedad': {'value': 3}}
         for verificar, disponible, cuota in [('0', True, True), ('auto', False, True), ('auto', True, False)]:
             with self.subTest(verificar=verificar, disponible=disponible, cuota=cuota), ExitStack() as stack:
-                stack.enter_context(M.usar(S.PERFILES['alto']))
-                stack.enter_context(patch.object(S, 'clasificar_local', return_value=local))
+                stack.enter_context(M.usar(S.PERFILES['prueba']))
                 stack.enter_context(patch.object(S, '_hay_cuota', return_value=cuota))
                 stack.enter_context(patch.object(V, 'disponible', return_value=disponible))
                 consultas = [stack.enter_context(patch.object(module, name)) for module, name in (
-                    (V, 'verificar'), (V, 'verificar_contenedores'), (V, 'validar_alcance_escombros'),
+                    (S.prueba_completo, 'clasificar'), (V, 'verificar'), (V, 'verificar_contenedores'), (V, 'validar_alcance_escombros'),
                     (V, 'validar_contexto_obra_servicios'), (V, 'comparar_prioridad'),
                     (F, 'consultar'), (C, 'consultar'), (W, 'consultar'), (O, 'consultar_objetos'),
                     (O, 'consultar_residuos'), (O, 'consultar_cubierta'))]

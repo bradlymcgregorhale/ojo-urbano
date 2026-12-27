@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Re-captura los veredictos de vision con la RUBRICA ENDURECIDA (#8).
-
-El harness de calidad replaya veredictos congelados, capturados con la
-rubrica vieja: no puede ver el cambio. Para saber si el endurecimiento
-suprime hallazgos legitimos hay que volver a preguntarle a los VLM.
-Solo las fotos adjudicadas, que son las que tienen etiqueta.
-Reanudable.
-"""
+"""Vuelve a clasificar las fotos adjudicadas con el único perfil vigente."""
 import os
 import sys
 from pathlib import Path
@@ -23,11 +16,11 @@ for l in (_env.read_text().splitlines() if _env.exists() else []):
     l=l.strip()
     if l and not l.startswith("#") and "=" in l:
         k,_,v=l.partition("="); os.environ.setdefault(k.strip(),v.strip())
-import servidor, verificador as V
-from PIL import Image
-import concurrent.futures as cf
-CATS=servidor.CATEGORIAS
-SAL=AQUI/"recaptura.jsonl"
+import servidor
+if not servidor.salud()["verificacion"]:
+    sys.exit("Configurá OPENROUTER_API_KEY y VERIFICADORES_PRUEBA.")
+SAL=REPO/"eval"/"vision"/"private"/"recaptura-prueba.jsonl"
+SAL.parent.mkdir(parents=True, exist_ok=True)
 adj={x["n"]:x for x in json.load(open(DATOS/"adjudicacion.json"))}
 mues={x["n"]:x for x in json.load(open(DATOS/"muestra.json"))}
 hechas=set()
@@ -50,14 +43,10 @@ with SAL.open("a") as f:
             # sin URLs versionadas a proposito: las fotos son de vecinos.
             # El operador arma el cache desde su base privada.
             faltan.append(mues[n]["ident"]); continue
-        try: img=Image.open(ruta).convert("RGB")
-        except Exception: continue
-        local=servidor.clasificar_local(img)
-        du=V._imagen_data_url(img)
-        with cf.ThreadPoolExecutor(2) as p:
-            ver=list(p.map(lambda m: V._verificar_uno(m,du,CATS,""), V.VERIFICADORES))
-        f.write(json.dumps({"n":n,"ident":mues[n]["ident"],"local":local,
-                            "veredictos":ver}, ensure_ascii=False)+"\n"); f.flush()
+        resultado = servidor._publica(servidor.procesar(ruta.read_bytes(), "", "1"))
+        f.write(json.dumps({"n": n, "ident": mues[n]["ident"], "resultado": resultado},
+                           ensure_ascii=False) + "\n")
+        f.flush()
         if i%10==0: print(f"  {i}/{len(pend)} ({(time.time()-t0)/i:.0f}s/foto)")
 if faltan:
     print(f"!! faltaban {len(faltan)} fotos en eval/fotos_cache/ y se saltearon.")

@@ -312,15 +312,8 @@ def _vistas(img, detalles=False, iluminar=False):
     return fotos
 
 
-def _inicio(scores, claves):
-    orden = sorted(scores, key=lambda k: (-scores[k], k))
-    enfoque = list(dict.fromkeys([k for k in orden if scores[k] >= .35][:7]
-                                + ['recoleccion', 'retiro_muebles', 'retiro_escombros',
-                                   'plantacion_arbol']))
-    if any(k in TIPOS or k.endswith('_contenedor') for k in enfoque):
-        enfoque += [k for k in (*TIPOS, 'contenedor_desbordado', 'reparacion_contenedor')
-                    if k not in enfoque]
-    reglas = '\n'.join(f'{k}: {CRITERIOS[k]}' for k in enfoque if k in CRITERIOS)
+def _inicio(claves):
+    reglas = '\n'.join(f'{k}: {v}' for k, v in CRITERIOS.items() if k in claves)
     return TEXTOS['inicio'] + '\nAclaraciones para esta escena\n' + reglas + '\nClaves válidas\n' + ', '.join(claves)
 
 
@@ -350,7 +343,7 @@ _CUERPO = _objeto({'posicion': _TEXTO, **{
 _CUERPOS = _objeto({'cuerpos': {'type': 'array', 'items': _CUERPO}})
 
 
-def _inventario_corroborado(cuerpos, actuales, locales):
+def _inventario_corroborado(cuerpos, actuales):
     lateral, bilateral, secos = TIPOS
     if not isinstance(cuerpos, list):
         raise ValueError('Faltan los cuerpos observados')
@@ -367,13 +360,13 @@ def _inventario_corroborado(cuerpos, actuales, locales):
         return actuales
     if bilateral in actuales:
         if len(humedos) == 1:
-            return actuales if bilateral in locales else (actuales - {bilateral}) | {lateral}
+            return (actuales - {bilateral}) | {lateral}
         if not any(c['pared'] == 'gris' and c['herraje'] == 'herraje_bilateral' for c in humedos):
             return actuales
     return actuales | {lateral}
 
 
-def corroborar_cuerpo_humedos(modelo, img, actuales, locales):
+def corroborar_cuerpo_humedos(modelo, img, actuales):
     etapa = 'prueba_cuerpo_humedos'
     if not modos.caben_apoyos(etapa, opcional=True):
         return actuales
@@ -382,7 +375,7 @@ def corroborar_cuerpo_humedos(modelo, img, actuales, locales):
     try:
         respuesta = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=1280, intentos=1,
                                               etapa=etapa, esquema=_CUERPOS, esfuerzo='low'))
-        return _inventario_corroborado(respuesta.get('cuerpos'), actuales, locales)
+        return _inventario_corroborado(respuesta.get('cuerpos'), actuales)
     except modos.ConsultaSinSaldo:
         pass
     except (AttributeError, TypeError, ValueError, OSError):
@@ -603,8 +596,11 @@ def _revisar_bolsas_en_decision(lecturas):
     if any({'retiro_escombros', 'situacion_calle'}.intersection(lectura[estado])
            for lectura in lecturas for estado in ESTADOS_LECTURA):
         return False
-    return any(re.search(r'\bbolsas?\b', inicio[estado].get('recoleccion', ''), re.I)
-               for estado in ESTADOS_LECTURA)
+    # Las dos lecturas pueden haber agrupado residuos y ramas como una sola
+    # pila. En ese caso también conviene buscarlos en la decisión ya prevista.
+    evidencia = [inicio[estado]['recoleccion'] for estado in ESTADOS_LECTURA
+                 if 'recoleccion' in inicio[estado]]
+    return not evidencia or any(re.search(r'\bbolsas?\b', e, re.I) for e in evidencia)
 
 
 def _observaciones_previas(lecturas):
@@ -619,9 +615,13 @@ def _observaciones_previas(lecturas):
     return observaciones[:10]
 
 
-def _decision(lecturas, scores, claves):
-    opciones = {k for lectura in lecturas for estado in ESTADOS_LECTURA for k in lectura[estado]}
-    opciones.update(k for k, s in scores.items() if s >= .50 and k in claves)
+def _indicios(lecturas):
+    return {k for lectura in lecturas if lectura for estado in ESTADOS_LECTURA for k in lectura[estado]}
+
+
+def _decision(lecturas, claves):
+    opciones = _indicios(lecturas)
+    hay_obra = 'retiro_escombros' in opciones
     for grupo in ('contenedores', 'retiros'):
         if opciones.intersection(GRUPOS[grupo]):
             opciones.update(GRUPOS[grupo])
@@ -638,7 +638,7 @@ def _decision(lecturas, scores, claves):
         texto += ('\nSi confirmás un puesto de venta, sumá obstruccion sólo si identificás una barrera '
                   'independiente colocada a propósito y describís cómo bloquea o desvía el paso. '
                   'Los cajones de mercadería y los topes bajos aislados con paso libre no alcanzan.')
-    if scores.get('retiro_escombros', 0) >= .50:
+    if hay_obra:
         texto += ('\nUn bolsón de obra con asas que estrecha o desvía el paso peatonal corresponde '
                   'a obstruccion. En esa evidencia, nombrá las asas y explicá cómo afecta el paso '
                   'peatonal. Un bolsón en el cantero o al costado con paso libre no alcanza.')
@@ -761,6 +761,93 @@ def _solo_bordes_de_boca(evidencia, previas):
     return all(re.search(boca, texto) and not re.search(otro, texto) for texto in textos)
 
 
+def _matiz_junto_a_banda(img):
+    """Ubicá el matiz tenue que merece otra lectura. No clasifica el recipiente."""
+    from PIL import Image, ImageOps
+
+    if min(img.size) < 96:
+        return None
+    brillo = img.resize((1, 1), Image.Resampling.BOX).convert('L').getpixel((0, 0))
+    if brillo >= 96:
+        return None
+
+    import cv2
+    import numpy as np
+
+    rgb = np.asarray(ImageOps.contain(img, (800, 800)).convert('RGB'))
+    alto, ancho = rgb.shape[:2]
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    rojo = (cv2.inRange(hsv, (0, 80, 60), (10, 255, 255))
+            | cv2.inRange(hsv, (170, 80, 60), (179, 255, 255)))
+    componentes = cv2.connectedComponentsWithStats(rojo)[2][1:]
+    # Un reflector tiene dos franjas rojas alineadas de tamaño similar.
+    franjas = [(x, y, w, h) for x, y, w, h, area in componentes.tolist()
+               if 16 <= w <= ancho // 5 and w / 3 <= h <= 1.2 * w and area >= w * h / 4]
+    if len(franjas) > 24:  # No probar pares ilimitados en una escena recargada.
+        return None
+
+    def matiz(zona):
+        r, g, b = zona.reshape(-1, 3).astype(np.int16).T
+        # Limitar la influencia de reflejos y bordes de la banda en la media.
+        return np.clip(g - r, -16, 16).mean(), np.clip(g - b, -16, 16).mean()
+
+    def verde_tenue(zona):
+        dr, db = matiz(zona)
+        return 20 <= np.median(zona[:, :, 1]) <= 112 and min(dr, db) >= .5 and 3 <= dr + db <= 24
+
+    for x, y, w, _ in franjas:
+        if y < 2 * w:
+            continue
+        for x2, y2, w2, h2 in franjas:
+            if abs(x2 - x) > w / 3 or abs(w2 - w) > w / 3 or not w / 2 <= y2 - y <= 1.6 * w:
+                continue
+            # Si el blanco también tira a verde puede ser la luz de la calle.
+            banda = rgb[y:y2 + h2, x:x + w]
+            blanco = banda[(banda.min(axis=2) >= 80) & (np.ptp(banda, axis=2) <= 45)]
+            if len(blanco) < w * w / 6 or sum(matiz(blanco)) > 2:
+                continue
+            for borde, lado in ((x - w, 'izquierda'), (x + w, 'derecha')):
+                if borde < 0 or borde + w > ancho:
+                    continue
+                # Medir junto a la banda y en el panel superior del mismo lado.
+                panel = rgb[:, borde:borde + w]
+                if verde_tenue(panel[y:y2 + h2]) and verde_tenue(panel[y - 2 * w:y - w]):
+                    px, py = round(100 * (x + w / 2) / ancho), round(100 * y / alto)
+                    return f'Banda al {px}% del ancho y {py}% del alto. Matiz a su {lado}.'
+    return None
+
+
+def _revisar_color_nocturno(modelo, img):
+    etapa = 'prueba_tipos'
+    if not modos.caben_apoyos(etapa, opcional=True):
+        return None
+    pista = _matiz_junto_a_banda(img)
+    if not pista:
+        return None
+    campos = {
+        'recipientes': ['uno', 'varios', 'indeterminado'],
+        'matiz': ['plastico_del_cuerpo', 'reflejo_o_entorno', 'indeterminado'],
+        'rasgo': ['ranura_reciclables', 'simbolo_reciclaje', 'otro', 'indeterminado'],
+    }
+    esquema = _objeto({**{k: {'type': 'string', 'enum': v} for k, v in campos.items()}, 'evidencia': _TEXTO})
+    mensajes = [{'role': 'system', 'content': cargar_prompt('prueba/color_nocturno')},
+                {'role': 'user', 'content': [{'type': 'text', 'text': pista}, *_vistas(img)]}]
+    try:
+        valor = V._extraer_json(V._llamar(modelo, mensajes, max_tokens=650, intentos=1,
+                                          etapa=etapa, esquema=esquema, esfuerzo='medium'))
+        if (not isinstance(valor, dict) or any(valor.get(k) not in v for k, v in campos.items())
+                or not isinstance(valor.get('evidencia'), str) or not valor['evidencia'].strip()):
+            raise ValueError('Lectura de color incompleta')
+        if (valor['recipientes'] == 'uno' and valor['matiz'] == 'plastico_del_cuerpo'
+                and valor['rasgo'] in ('ranura_reciclables', 'simbolo_reciclaje')):
+            return V._texto_limpio(valor['evidencia'], V.EVID_MAX)
+    except modos.ConsultaSinSaldo:
+        pass
+    except (AttributeError, TypeError, ValueError, OSError):
+        modos.fallo('revision_color_nocturno')
+    return None
+
+
 def _rebaje_central(mascara, rgb, perspectiva):
     """El molde ensancha ambos bordes en el centro y conserva dos alas rectas."""
     import cv2
@@ -842,42 +929,38 @@ def _tiene_boca_moldeada(img):
     return False
 
 
-def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_reciclables=None):
-    """Devuelve categorías y su procedencia, con las comprobaciones elegidas."""
+def clasificar(img, categorias, modelos, *, contexto=''):
+    """La primera lectura y la de retiros orientan las revisiones de la foto."""
     sol, luna, apoyo = modelos
     claves = tuple(k for k in categorias if k != 'sin_problema')
-    scores = {p['key']: p['score'] for p in local.get('probabilidades') or []}
     foto, detalles = _vistas(img), _vistas(img, detalles=True)
-    # Dejá margen para el recuento si compiten los retiros o se prevé revisar el alcance.
-    conflicto_bolsas = scores.get('retiro_escombros', 0) >= .50 and scores.get('recoleccion', 0) >= .50
-    indicios_escombros = scores.get('retiro_escombros', 0) >= .98 and (local.get('escombros_mixtos') or 0) >= .95
-    tareas = [lambda: _grupo(luna, 'retiros', detalles, ampliar_retiros=conflicto_bolsas or indicios_escombros)]
-    if any(scores.get(k, 0) >= .20 for k in GRUPOS['contenedores']):
-        tareas.append(lambda: _grupo(luna, 'contenedores', detalles))
-    tareas.append(lambda: _leer(luna, _inicio(scores, claves), foto, 'inicio', claves))
+    tareas = [lambda: _grupo(luna, 'retiros', detalles, ampliar_retiros=True),
+              lambda: _leer(luna, _inicio(claves), foto, 'inicio', claves)]
     if modos.con_reservas():
-        retiro = tareas[0]()
-        inicio = tareas[-1]()
-        # Las dos lecturas base entran antes que los apoyos opcionales. El
-        # orden de los indicios que recibe la decisión sigue siendo el mismo.
-        lecturas = [retiro, *(fn() for fn in tareas[1:-1]), inicio]
+        # Primero las lecturas base. La reserva mantiene el saldo de la decisión.
+        lecturas = [fn() for fn in tareas]
     else:
         with ThreadPoolExecutor(max_workers=len(tareas)) as pool:
             lecturas = V._map_con_contexto(pool, lambda fn: fn(), tareas)
-    retiros = lecturas[0] or {}
-    inicio = lecturas[-1] or {}
+    retiros, inicio = (r or {} for r in lecturas)
+    indicios = _indicios(lecturas)
+    contenedores = None
+    if indicios.intersection(GRUPOS['contenedores']):
+        contenedores = _grupo(luna, 'contenedores', detalles)
+        lecturas.insert(1, contenedores)
     previas = [r for r in lecturas if r is not None]
     entrada = foto
     observaciones = _observaciones_previas(previas)
     if observaciones:
         datos = json.dumps({'observaciones_previas': observaciones}, ensure_ascii=False)
         entrada = [{'type': 'text', 'text': datos}, *foto]
-    texto_decision = _decision(previas, scores, claves)
+    texto_decision = _decision(previas, claves)
     if not contexto and not modos.con_reservas() and _revisar_bolsas_en_decision(lecturas):
         texto_decision += ('\nEn esta escena distinguí las ramas sueltas de las bolsas. Si ves ramas cortadas '
                            'y al menos una bolsa opaca llena, cerrada y descartada aparte en la vía pública, '
                            'confirmá retiro_poda y recoleccion. En la evidencia de recoleccion indicá dónde está '
-                           'la bolsa aparte de las ramas, sin suponer su contenido. Si son dos grupos, '
+                           'la bolsa aparte de las ramas, sin suponer su contenido. Revisá el borde y el centro del montón. '
+                           'Una bolsa cerrada y envases descartados pueden tocar las ramas sin ser poda. Si son dos grupos, '
                            'solo_bolsas_opacas es false. Las bolsas que dejan ver restos vegetales o llevan '
                            'cartel de retiro programado son poda. No sumes recoleccion por un bulto '
                            'indistinto, material de obra, pertenencias en uso o ramas dentro de bolsas.')
@@ -918,78 +1001,63 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
             if pedidos.get(cordon) == 'compatible':
                 pedidos[cordon] = 'neutral'
     reparacion = 'reparacion_contenedor'
-    local_reparacion = scores.get(reparacion, 0)
-    if (reparacion in confirmadas and local_reparacion < .50
-            and not _DANIO_EN_TEXTO.search(V._norm_texto(contexto or ''))
-            and (local_reparacion < .05
-                 or not any(reparacion in lectura.get('confirmadas', {}) for lectura in previas))):
-        # Sin el texto vecinal, una rotura que el modelo local descarta (8147: 0,0014,
-        # grieta descripta bajo una alfombra por dos lectores) o que vio un solo
-        # lector queda en duda.
+    if (reparacion in confirmadas and not _DANIO_EN_TEXTO.search(V._norm_texto(contexto or ''))
+            and not any(reparacion in lectura['confirmadas'] for lectura in previas)):
+        # Sin un aviso de daño, la rotura necesita otra lectura de la foto.
         dudas[reparacion] = confirmadas.pop(reparacion)
         if pedidos.get(reparacion) == 'compatible':
             pedidos[reparacion] = 'neutral'
     fuentes = {k: [sol] for k in confirmadas}
     fuentes_para_herraje = []
     tipo_actual = set(confirmadas).intersection(TIPOS)
-    ranking = sorted(((scores.get(k, 0), k) for k in TIPOS), reverse=True)
-    dominante = ranking[0][0] >= .985 and ranking[1][0] < .20
-    if dominante and len(tipo_actual) == 1:
-        observado = next(iter(tipo_actual))
-        nuevo = ranking[0][1]
-        if nuevo != observado:
-            del fuentes[observado]
-            fuentes[nuevo] = [sol, 'modelo_local']
-    elif any(scores.get(k, 0) >= .20 for k in TIPOS):
+    tipos_previos = set((contenedores or {}).get('confirmadas', {})).intersection(TIPOS)
+    tipos_inicio = set(inicio.get('confirmadas', {})).intersection(TIPOS)
+    alternativas = _indicios(previas).intersection(TIPOS) - tipo_actual
+    acuerdo_tipo = tipo_actual == tipos_previos and not alternativas
+    if tipo_actual and acuerdo_tipo:
+        # La decisión y el inventario coinciden, sin otro tipo en duda.
+        for k in tipo_actual:
+            fuentes[k] = [sol, luna]
+    elif tipo_actual or _indicios(previas).intersection(TIPOS):
         tipos = _grupo(luna, 'tipos', _vistas(img, detalles=True, iluminar=True))
         if tipos is not None:
-            inventario = tipos['confirmadas']
-            lectores = [luna]
-            humedos = {'contenedor_humedos_lateral', 'contenedor_humedos_bilateral'}
-            contenedores = lecturas[1] if len(lecturas) == 3 else None
-            predichas = local.get('predichas')
-            cotejar = not contexto and sol != luna and predichas and contenedores and all(
-                r is not None for r in lecturas)
-            tipos_locales = {p['key'] for p in predichas or []}.intersection(TIPOS)
-            tipos_del_lector = set((contenedores or {}).get('confirmadas', {})).intersection(TIPOS)
-            if cotejar and tipo_actual != set(inventario) and tipo_actual == tipos_del_lector == tipos_locales:
-                inventario = [k for k in confirmadas if k in TIPOS]
-                lectores = [sol, luna, 'modelo_local']
-            elif (modos.con_reservas() and not contexto and sol != luna and contenedores
-                    and tipo_actual & humedos == {'contenedor_humedos_lateral'}
-                    and (tipo_actual ^ set(inventario)) == humedos
-                    # El modelo local desempata cuando predice sólo carga lateral.
-                    and ((local_lateral := tipos_locales & humedos == {'contenedor_humedos_lateral'}) or (
-                        tipo_actual == set(inicio.get('confirmadas', {})).intersection(TIPOS)
-                        and tipo_actual == set(contenedores['confirmadas']).intersection(TIPOS)))):
-                inventario = [k for k in confirmadas if k in TIPOS]
-                lectores = [sol, 'modelo_local'] if local_lateral else [sol, luna]
-            fuentes = {k: v for k, v in fuentes.items() if k not in TIPOS}
-            fuentes.update({k: lectores.copy() for k in inventario})
-            humedo = tipo_actual & humedos
-            if (cotejar and len(humedo) == 1 and set(inventario) & humedos == humedos - humedo
-                    and (tipos_del_lector & humedos) == humedo == (tipos_locales & humedos)):
-                # El acuerdo sobre húmedos no cambia las fuentes de los reciclables.
-                anterior, = humedos - humedo
-                nuevo, = humedo
-                del fuentes[anterior]
-                fuentes[nuevo] = [sol, luna, 'modelo_local']
-            if (modos.con_reservas() and not contexto and 'contenedor_secos' in tipo_actual
-                    and 'contenedor_secos' not in inventario and corroborar_reciclables is not None
-                    and corroborar_reciclables(img)):
-                fuentes['contenedor_secos'] = [sol, 'modelo_local']
-            if (not contexto and sol != luna and 'contenedor_secos' in tipo_actual
-                    and 'contenedor_secos' not in fuentes and len(humedo) == 1
-                    and set(tipos['confirmadas']) == humedo and fuentes.keys() & set(TIPOS) == humedo
+            inventario = set(tipos['confirmadas'])
+            lateral, bilateral, secos = TIPOS
+            humedos = {lateral, bilateral}
+            # La vista aclarada puede corregir la carga de un mismo húmedo.
+            # No alcanza para agregar otro recipiente ni para cambiar de fracción.
+            respaldo = tipo_actual | _indicios(previas)
+            if (tipo_actual and inventario and tipo_actual.isdisjoint(inventario)
+                    and (secos in inventario) != (secos in tipo_actual)
+                    and not indicios.intersection(GRUPOS['contenedores'])
+                    and modos.caben_apoyos('prueba_contenedores', opcional=True)):
+                # Sólo la decisión vio el recipiente y la vista aclarada cambió
+                # de fracción. Comprobar el color original antes de sustituirlo.
+                control = _grupo(luna, 'contenedores', detalles)
+                if control:
+                    respaldo.update(control['confirmadas'])
+            if len(tipo_actual & humedos) == len(inventario & humedos) == 1:
+                respaldo.update(humedos)
+            inventario.intersection_update(respaldo)
+            if (not contexto and secos in tipo_actual and secos not in inventario
+                    and len(tipo_actual & humedos) == 1 and inventario == tipo_actual & humedos
                     and _reciclable_en_el_borde(luna, img, confirmadas, (inicio, contenedores))):
-                fuentes['contenedor_secos'] = [sol, luna]
-            lateral, bilateral, _ = TIPOS
-            if not contexto and apoyo != luna and lateral not in fuentes:
-                if lateral in tipos_locales:
-                    fuentes_para_herraje = ['modelo_local']
-                elif (bilateral in fuentes and bilateral not in tipos_locales
-                      and lateral in tipo_actual & tipos_del_lector and len({sol, luna, apoyo}) == 3):
-                    fuentes_para_herraje = [sol, luna]
+                inventario.add(secos)
+            if (not contexto and lateral in tipo_actual and bilateral in inventario
+                    and lateral not in inventario and lateral in inicio.get('confirmadas', {})):
+                fuentes_para_herraje = [sol, luna]
+            for k in TIPOS:
+                if k in inventario:
+                    fuentes[k] = [sol, luna] if k in tipo_actual else [luna]
+                elif inventario and k in tipo_actual:
+                    # Conservar un segundo recipiente corroborado en ambas vistas
+                    # originales, salvo que la revisión corrija su único subtipo.
+                    cambia_carga = k in humedos and len(tipo_actual & humedos) == 1 and bool(inventario & humedos)
+                    if k in tipos_previos & tipos_inicio and not cambia_carga:
+                        fuentes[k] = [sol, luna]
+                        continue
+                    fuentes.pop(k, None)
+                    dudas.setdefault(k, confirmadas[k])
     reparacion = 'reparacion_contenedor'
     if (not contexto and 'contenedor_secos' in fuentes and reparacion in fuentes
             and _solo_bordes_de_boca(confirmadas[reparacion], previas)
@@ -1001,7 +1069,8 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     conteos_alcance = ()
     pila_corroborada = False
     carga_incompatible = False
-    if ('retiro_escombros' not in fuentes and indicios_escombros
+    indicios_escombros = any('retiro_escombros' in r['confirmadas'] for r in previas)
+    if ('retiro_escombros' in claves and 'retiro_escombros' not in fuentes and indicios_escombros
             and modos.caben_apoyos('prueba_alcance', 'prueba_alcance')):
         falta_conteo = not recuento or not recuento['bolsas_recuento_completo']
         pregunta = TEXTOS['alcance']
@@ -1025,7 +1094,7 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
                                 and {'reparacion_bache', 'reparacion_cordon', 'reparacion_vereda'}.isdisjoint(fuentes))
             respaldo = _respaldo_alcance_escombros(alcances, cascotes_sueltos=cascotes_sueltos)
             if respaldo == 'compatible':
-                fuentes['retiro_escombros'] = ['modelo_local', luna, apoyo]
+                fuentes['retiro_escombros'] = [luna, apoyo]
             elif respaldo == 'neutral':
                 dudas.setdefault('retiro_escombros', 'No se distingue el contenido. ¿Qué hay en las bolsas?')
                 if 'retiro_escombros' in pedidos:
@@ -1055,6 +1124,7 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     sin_contenido = [k for k in (recoleccion, escombros)
                      if dudas.get(k, '').endswith(pregunta) or _BOLSAS.search(V._norm_texto(dudas.get(k, '')))]
     comunes = confirmadas.get(recoleccion, '').casefold()
+    conflicto_bolsas = 'retiro_escombros' in indicios
     bolsas_en_disputa = conflicto_bolsas and (sin_contenido or (recoleccion in fuentes and _BOLSAS.search(comunes)))
     # Una dirección o un pedido ajeno a los retiros no cambia lo que se ve en las bolsas.
     sin_pedido = not contexto or ('pedidos' in final and pedidos.keys().isdisjoint(GRUPOS['retiros']))
@@ -1113,7 +1183,7 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
         if k in fuentes and pedidos.get(k) != 'compatible'
         and _PILA_ORDENADA.search(confirmadas.get(k, '').casefold())]
     puesto = {} if pila_ordenada else None
-    if (((not fuentes and not confirmadas and scores.get('manteros', 0) >= .50) or venta_pedida or pila_ordenada)
+    if (((not fuentes and not confirmadas and 'manteros' in indicios) or venta_pedida or pila_ordenada)
             and 'manteros' in claves
             and (not modos.con_reservas() or 'prueba_venta' in reservas)
             and pedidos.get('manteros') != 'contradice'
@@ -1164,16 +1234,6 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     evidencia_vidrios = next((confirmadas[k] for k in ('barrido', 'recoleccion', 'retiro_escombros')
                               if k in fuentes and _VIDRIO_ROTO.search(V._norm_texto(confirmadas.get(k, '')))), '')
     muebles = 'retiro_muebles'
-    if modos.con_reservas() and not contexto and muebles in claves and muebles not in fuentes \
-            and scores.get(muebles, 0) >= .95:
-        # Un lector que lo confirma o lo deja en duda, más el modelo local seguro, alcanzan.
-        indicios = ((retiros.get('confirmadas', {}), luna), (inicio.get('dudosas', {}), luna),
-                    (final.get('dudosas', {}), sol))
-        lector, evidencia = next(((m, l[muebles]) for l, m in indicios if muebles in l), (None, None))
-        if lector:
-            fuentes[muebles] = [lector, 'modelo_local']
-            confirmadas[muebles] = evidencia
-            dudas.pop(muebles, None)
     retiro_vidrios = (not contexto and 'retiro_muebles' in claves and 'retiro_muebles' not in fuentes
                       and sol != luna and bool(evidencia_vidrios)
                       and (not modos.con_reservas() or 'prueba_vidrios' in reservas)
@@ -1208,4 +1268,19 @@ def clasificar(img, local, categorias, modelos, *, contexto='', corroborar_recic
     if 'retiro_muebles' in fuentes:
         modelo['objetos'] = ['Vidrios rotos'] if retiro_vidrios else final.get('objetos', [])
         modelo['objeto_cant'] = None if retiro_vidrios else final.get('objeto_cant')
+    # Una coincidencia aparente sobre negro puede deberse a la misma sombra.
+    # Con saldo limitado, las revisiones posteriores de ramas y chapas tienen prioridad.
+    lateral, _, secos = TIPOS
+    pendientes = modos.con_reservas() and any(k in fuentes for k in ('retiro_poda', *V.PATENTE_KEYS))
+    if (acuerdo_tipo and tipo_actual == {lateral} and secos in claves
+            and not pendientes and not set(dudas).intersection(TIPOS)):
+        evidencia = _revisar_color_nocturno(luna, img)
+        if evidencia:
+            del fuentes[lateral]
+            fuentes[secos] = [luna]
+            for c in modelo['categorias']:
+                if c['key'] == lateral:
+                    c['anulada_por'] = 'revision_color_nocturno'
+            modelo['_revision_color'] = {'modelo': luna, 'ok': True,
+                                         'categorias': [{'key': secos, 'evidencia': evidencia}]}
     return fuentes, {k: e for k, e in dudas.items() if k not in fuentes}, modelo

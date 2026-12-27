@@ -32,83 +32,30 @@ def perfil_con_reservas():
 
 
 def perfiles():
-    with patch.multiple(V, ARBITRO='t/arbitro', ARBITRO_VE_FOTO=True, ARBITRO_CONFIRMA=True):
-        return M.cargar(V, {'CONTENEDORES_ESPECIALISTA': True}, {
-            'VERIFICADORES_BAJO': 't/a', 'VERIFICADORES_MEDIO': 't/a,t/b',
-            'VERIFICADORES_ALTO': 't/a,t/b,t/c',
-            'VERIFICADORES_PRUEBA': 't/decision,t/dirigidos,t/alcance'})
+    # Formatos anteriores sólo para probar la lectura de resultados históricos.
+    return {
+        'bajo': M.Perfil('bajo', ('t/a',), '', False, False, False, 'bajo'),
+        'medio': M.Perfil('medio', ('t/a', 't/b'), 't/arbitro', False, False, False, 'medio'),
+        'alto': M.Perfil('alto', ('t/a', 't/b', 't/c'), 't/arbitro', True, True, True, 'alto'),
+        **M.cargar(V, {}, {'VERIFICADORES_PRUEBA': 't/decision,t/dirigidos,t/alcance'}),
+    }
 
 
 class Configuracion(unittest.TestCase):
-    def test_revisar_herraje_con_acuerdo_visual_sin_voto_local(self):
+    def test_los_indicios_visuales_no_cuentan_como_confirmacion_de_voluminosos(self):
         import prueba_completo as prueba
-
-        lateral, bilateral, seco = prueba.TIPOS
-        perfil = perfiles()['prueba']
-        for local, primera, contexto, esperadas in (
-                ([seco], [lateral, seco], '', list(perfil.verificadores[:2])),
-                ([bilateral], [lateral], '', []),
-                ([], [seco], '', []),
-                ([], [lateral], 'Hay un contenedor.', [])):
-            etapas = {'inicio': [], 'retiros': [], 'contenedores': primera,
-                      'decision': [lateral], 'tipos': [bilateral, seco]}
-            def leer(modelo, texto, fotos, etapa, *args, **opciones):
-                return {'confirmadas': dict.fromkeys(etapas[etapa], 'Recipiente visible.'), 'dudosas': {}}
-            with self.subTest(local=local, primera=primera, contexto=contexto), M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer):
-                _, _, lector = prueba.clasificar(Image.new('RGB', (20, 20)),
-                    {'probabilidades': [{'key': lateral, 'score': .6}], 'predichas': [{'key': k} for k in local]},
-                    prueba.TIPOS, perfil.verificadores, contexto=contexto)
-                self.assertEqual(lector.get('_fuentes_para_herraje', []), esperadas)
-
-    def test_modelo_local_desempata_carga_lateral_contra_la_lectura_de_tipos(self):
-        import prueba_completo as prueba
-
-        lateral, bilateral, _ = prueba.TIPOS
-        perfil = perfil_con_reservas()
-        for local, esperadas, fuentes in (
-                ([lateral], {lateral}, [perfil.verificadores[0], 'modelo_local']),
-                ([bilateral], {bilateral}, None),
-                ([lateral, bilateral], {bilateral}, None),
-                ([], {bilateral}, None)):
-            etapas = {'inicio': [], 'retiros': [], 'contenedores': [bilateral],
-                      'decision': [lateral], 'tipos': [bilateral]}
-
-            def leer(modelo, texto, fotos, etapa, *args, **opciones):
-                return {'confirmadas': dict.fromkeys(etapas[etapa], 'Recipiente visible.'), 'dudosas': {}}
-            with self.subTest(local=local), M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer):
-                confirmadas, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)),
-                    {'probabilidades': [{'key': lateral, 'score': .6}], 'predichas': [{'key': k} for k in local]},
-                    prueba.TIPOS, perfil.verificadores)
-                self.assertEqual(set(confirmadas) & {lateral, bilateral}, esperadas)
-                if fuentes:
-                    self.assertEqual(confirmadas[lateral], fuentes)
-
-    def test_voluminosos_con_un_lector_y_el_modelo_local_seguro(self):
-        import prueba_completo as prueba
-
-        clave = 'retiro_muebles'
-        perfil = perfil_con_reservas()
-        sol, luna, _ = perfil.verificadores
-        for score, etapa, grupo, contexto, fuentes in (
-                (.99, 'retiros', 'confirmadas', '', [luna, 'modelo_local']),
-                (.99, 'inicio', 'dudosas', '', [luna, 'modelo_local']),
-                (.99, 'decision', 'dudosas', '', [sol, 'modelo_local']),
-                (.9, 'retiros', 'confirmadas', '', None),
-                (.99, 'inicio', 'confirmadas', '', None),
-                (.99, 'retiros', 'confirmadas', 'Hay un sillón.', None)):
-            def leer(modelo, texto, fotos, et, *args, **opciones):
-                valor = {'confirmadas': {}, 'dudosas': {}}
-                if et == etapa:
-                    valor[grupo][clave] = 'Un sillón roto junto al cordón.'
-                return valor
-            with self.subTest(score=score, etapa=etapa, grupo=grupo, contexto=contexto), M.usar(perfil), \
-                    patch.object(prueba, '_leer', side_effect=leer):
-                confirmadas, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)),
-                    {'probabilidades': [{'key': clave, 'score': score}]},
-                    (clave,), perfil.verificadores, contexto=contexto)
-                self.assertEqual(confirmadas.get(clave), fuentes)
-                if fuentes:
-                    self.assertNotIn(clave, dudas)
+        for perfil in (perfil_con_reservas(), perfiles()['prueba']):
+            def leer(modelo, texto, vistas, etapa, *args, **opciones):
+                if etapa == 'decision':
+                    self.assertIn('Sillón junto al cordón.', str(vistas))
+                    return {'confirmadas': {}, 'dudosas': {'retiro_muebles': '¿Está descartado?'}}
+                return {'confirmadas': {'retiro_muebles': 'Sillón junto al cordón.'}, 'dudosas': {}}
+            with self.subTest(reservas=bool(perfil.reservas_prueba)), M.usar(perfil), patch.object(
+                    prueba, '_leer', side_effect=leer):
+                fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)),
+                                                     ('retiro_muebles',), perfil.verificadores)
+                self.assertNotIn('retiro_muebles', fuentes)
+                self.assertIn('retiro_muebles', dudas)
 
     def test_herraje_del_mismo_cuerpo_y_contenedores_distintos(self):
         import prueba_completo as prueba
@@ -118,17 +65,16 @@ class Configuracion(unittest.TestCase):
                       posicion='izquierda', detalle='El tubo dobla en la base.')
         gris = dict(oscuro, pared='gris', herraje='herraje_bilateral')
         seco = dict(oscuro, pared='verde', fraccion='secos', herraje='otro_o_indeterminado')
-        for cuerpos, actuales, locales, esperados in (
-                ([oscuro], set(), {l}, {l}),
-                ([oscuro], {b}, {l, b}, {b}),
-                ([oscuro], {b, verde}, {l}, {b, verde}),
-                ([oscuro, seco], {b, verde}, {l}, {l, verde}),
-                ([oscuro, gris], {b}, {l}, {l, b}),
-                ([oscuro, dict(gris, herraje='otro_o_indeterminado')], {b}, {l}, {b}),
-                ([oscuro, dict(seco, fraccion='indeterminada')], set(), {l}, set()),
-                ([dict(oscuro, detalle='')], set(), {l}, set())):
-            with self.subTest(cuerpos=cuerpos, actuales=actuales, locales=locales):
-                self.assertEqual(prueba._inventario_corroborado(cuerpos, actuales, locales), esperados)
+        for cuerpos, actuales, esperados in (
+                ([oscuro], set(), {l}),
+                ([oscuro], {b}, {l}),
+                ([oscuro], {b, verde}, {b, verde}),
+                ([oscuro, seco], {b, verde}, {l, verde}),
+                ([oscuro, gris], {b}, {l, b}),
+                ([oscuro, dict(gris, herraje='otro_o_indeterminado')], {b}, {b}),
+                ([dict(oscuro, detalle='')], set(), set())):
+            with self.subTest(cuerpos=cuerpos, actuales=actuales):
+                self.assertEqual(prueba._inventario_corroborado(cuerpos, actuales), esperados)
 
     def test_sin_reserva_opcional_conserva_el_estado(self):
         with M.usar(perfil_con_reservas()):
@@ -141,7 +87,6 @@ class Configuracion(unittest.TestCase):
         import prueba_completo as prueba
 
         clave = 'retiro_escombros'
-        local = {'probabilidades': [{'key': clave, 'score': .99}], 'escombros_mixtos': .99}
         for material, dirigida, decision, dana_piso, esperado in (
                 ('obra_visible', (0, False), (0, False), False, True),
                 ('obra_visible', None, (0, False), False, True),
@@ -167,8 +112,7 @@ class Configuracion(unittest.TestCase):
 
             with self.subTest(material=material, cuentas=(dirigida, decision), dano=dana_piso), patch.object(
                     prueba, '_leer', side_effect=leer):
-                fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (24, 24)), local,
-                    (clave, 'reparacion_bache'), ('decision', 'dirigido', 'apoyo'))
+                fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (24, 24)), (clave, 'reparacion_bache'), ('decision', 'dirigido', 'apoyo'))
             self.assertEqual(clave in fuentes, esperado)
             self.assertEqual(clave in dudas, not esperado)
             self.assertEqual('reparacion_bache' in fuentes, dana_piso)
@@ -176,8 +120,6 @@ class Configuracion(unittest.TestCase):
     def test_la_tierra_adherida_no_descarta_escombros_separados(self):
         import prueba_completo as prueba
 
-        local = {'probabilidades': [{'key': 'retiro_escombros', 'score': .99}],
-                 'escombros_mixtos': .99}
         for poda, revisar_tierra in [('Tocón descartado junto al cordón.', True),
                                      ('Raíces con tierra en la vereda.', True),
                                      ('Ramas cortadas junto al cordón.', False)]:
@@ -188,12 +130,11 @@ class Configuracion(unittest.TestCase):
                     preguntas.append(texto)
                     return {'ubicacion': 'publica', 'presentacion': 'sacos_portables_o_suelto',
                             'material': 'obra_visible', 'residuos_comunes_aparte': 'si'}
-                confirmadas = {'retiro_poda': poda} if etapa == 'decision' else {}
+                confirmadas = {'retiro_poda': poda} if etapa == 'decision' else {'retiro_escombros': 'Cascotes.'}
                 return {'confirmadas': confirmadas, 'dudosas': {}}
 
             with self.subTest(poda=poda), patch.object(prueba, '_leer', side_effect=leer):
-                fuentes, _, _ = prueba.clasificar(Image.new('RGB', (40, 40)), local,
-                    ('retiro_escombros', 'retiro_poda'), ('decision', 'dirigido', 'apoyo'))
+                fuentes, _, _ = prueba.clasificar(Image.new('RGB', (40, 40)), ('retiro_escombros', 'retiro_poda'), ('decision', 'dirigido', 'apoyo'))
                 self.assertEqual(len(preguntas), 2)
                 for texto in preguntas:
                     self.assertEqual('tierra adherida' in texto, revisar_tierra)
@@ -202,7 +143,8 @@ class Configuracion(unittest.TestCase):
     def test_poda_revisa_las_bolsas_en_la_decision_existente(self):
         import prueba_completo as prueba
 
-        for indicio, comentario, revisar in (('bolsas cerradas', '', True),
+        for indicio, comentario, revisar in ((None, '', True),
+                                             ('bolsas cerradas', '', True),
                                              ('un objeto blanco', '', False),
                                              ('bolsas cerradas', 'Es material de obra', False)):
             with self.subTest(indicio=indicio, comentario=comentario):
@@ -212,7 +154,7 @@ class Configuracion(unittest.TestCase):
                     etapa = opciones['etapa']
                     etapas.append(etapa)
                     poda = {'key': 'retiro_poda', 'evidencia': 'Ramas cortadas apiladas en la vereda.'}
-                    dudas = [{'key': 'recoleccion', 'evidencia': indicio}] if etapa == 'prueba_inicio' else []
+                    dudas = [{'key': 'recoleccion', 'evidencia': indicio}] if indicio and etapa == 'prueba_inicio' else []
                     if etapa == 'prueba_decision':
                         self.assertEqual('En esta escena distinguí las ramas sueltas' in mensajes[0]['content'],
                                          revisar)
@@ -220,7 +162,7 @@ class Configuracion(unittest.TestCase):
 
                 with patch.object(V, '_llamar', side_effect=responder):
                     fuentes, _, _ = prueba.clasificar(
-                        Image.new('RGB', (20, 20)), {}, ('retiro_poda', 'recoleccion'),
+                        Image.new('RGB', (20, 20)), ('retiro_poda', 'recoleccion'),
                         ('t/decision', 't/dirigidos', 't/alcance'), contexto=comentario)
                 self.assertEqual(set(fuentes), {'retiro_poda'})
                 self.assertCountEqual(etapas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision'])
@@ -312,51 +254,44 @@ class Configuracion(unittest.TestCase):
                     M.liquidar_consulta(reserva, {'cost': float(reserva)})
                 self.assertEqual(M.caben_apoyos('rama_desprendida'), espera_apoyo)
 
-    def test_inventario_con_lecturas_coincidentes_y_cambio_de_tipo_de_humedos(self):
+    def test_inventario_se_orienta_por_las_lecturas_visuales(self):
         import prueba_completo as prueba
 
         lateral, bilateral, secos = prueba.TIPOS
-        configurado, habitual = perfil_con_reservas(), perfiles()['prueba']
-        for perfil, contexto, primera, contenedores, decision, tipos, esperado in (
-            (configurado, '', [lateral], [lateral], [lateral], [bilateral], [lateral]),
-            (configurado, '', [bilateral, secos], [bilateral, secos], [bilateral, secos],
-             [lateral, secos], [lateral, secos]),
-            (configurado, '', [lateral, secos], [lateral, secos], [lateral, secos],
-             [bilateral, secos], [lateral, secos]),
-            (configurado, '', [lateral], [bilateral], [lateral], [bilateral], [bilateral]),
-            (configurado, '', [lateral], [lateral], [lateral], [bilateral, secos], [bilateral, secos]),
-            (configurado, '', [lateral], [lateral], [lateral], [bilateral, lateral], [bilateral, lateral]),
-            (configurado, 'Hay un contenedor.', [lateral], [lateral], [lateral], [bilateral], [bilateral]),
-            (habitual, '', [lateral], [lateral], [lateral], [bilateral], [bilateral]),
-        ):
-            with self.subTest(contexto=contexto, decision=decision, tipos=tipos, esperado=esperado):
-                por_etapa = {'inicio': primera, 'contenedores': contenedores, 'decision': decision,
-                             'tipos': tipos, 'retiros': []}
+        for perfil in (perfiles()['prueba'], perfil_con_reservas()):
+            sol, luna, _ = perfil.verificadores
+            for inicio, recipientes, decision, tipos, esperado, herraje in (
+                    ([], None, [], None, {}, False),
+                    ([bilateral], [bilateral], [bilateral], None, {bilateral: [sol, luna]}, False),
+                    ([lateral, secos], [lateral, secos], [lateral, secos], None,
+                     {lateral: [sol, luna], secos: [sol, luna]}, False),
+                    ([lateral], [bilateral], [lateral], [bilateral], {bilateral: [luna]}, True),
+                    ([bilateral], [bilateral], [lateral], [bilateral], {bilateral: [luna]}, False),
+                    ([secos], [], [], [bilateral], {}, False),
+                    ([], [lateral], [secos], [lateral], {lateral: [luna]}, False),
+                    ([], [secos], [secos], [lateral], {secos: [sol]}, False),
+                    ([secos], [secos], [bilateral, secos], [lateral, secos],
+                     {lateral: [luna], secos: [sol, luna]}, False),
+                    ([bilateral], [lateral], [bilateral, lateral], [bilateral],
+                     {bilateral: [sol, luna]}, False),
+                    ([bilateral], [lateral], [lateral], [bilateral], {bilateral: [luna]}, False),
+                    ([lateral], [], [lateral], [], {lateral: [sol]}, False),
+                    ([], None, [secos], [secos], {secos: [sol, luna]}, False),
+                    ([secos], [secos], [], [secos], {secos: [luna]}, False)):
+                etapas = {'inicio': inicio, 'retiros': [], 'contenedores': recipientes,
+                          'decision': decision, 'tipos': tipos}
+                llamadas = []
 
                 def leer(modelo, texto, vistas, etapa, *args, **opciones):
-                    return {'confirmadas': dict.fromkeys(por_etapa[etapa], 'Recipiente a la vista.'),
-                            'dudosas': {}}
+                    llamadas.append(etapa)
+                    return {'confirmadas': dict.fromkeys(etapas[etapa], 'Recipiente a la vista.'), 'dudosas': {}}
 
-                with M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer):
-                    fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)),
-                        {'probabilidades': [{'key': lateral, 'score': .6}]},
-                        prueba.TIPOS, perfil.verificadores, contexto=contexto)
-                self.assertEqual(set(fuentes), set(esperado))
-                lectores = list(perfil.verificadores[:2]) if set(tipos) != set(esperado) else [perfil.verificadores[1]]
-                self.assertTrue(all(v == lectores for v in fuentes.values()))
-
-    def test_cuerpo_verde_corroborado_en_la_misma_region(self):
-        import numpy as np
-        from revision_reciclables import _cuerpo_verde
-
-        puntajes = np.zeros((4, 4))
-        puntajes[:2, :2] = 6
-        rgb = np.full((56, 56, 3), 125, dtype='uint8')
-        rgb[28:, 28:] = (10, 170, 42)
-        self.assertFalse(_cuerpo_verde(puntajes, rgb))
-        rgb[:28, :28] = (10, 170, 42)
-        self.assertTrue(_cuerpo_verde(puntajes, rgb))
-        self.assertFalse(_cuerpo_verde(np.zeros((4, 4)), rgb))
+                with self.subTest(etapas=etapas), M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer):
+                    fuentes, _, lector = prueba.clasificar(Image.new('RGB', (20, 20)), prueba.TIPOS,
+                                                            perfil.verificadores)
+                    self.assertEqual(fuentes, esperado)
+                    self.assertEqual(lector.get('_fuentes_para_herraje', []), [sol, luna] if herraje else [])
+                    self.assertCountEqual(llamadas, [k for k, v in etapas.items() if v is not None])
 
     def test_el_lector_del_borde_necesita_un_lado_y_un_cuerpo_verde(self):
         import prueba_completo as prueba
@@ -403,7 +338,7 @@ class Configuracion(unittest.TestCase):
                 ('', lateral, True, True), ('', lateral, False, True),
                 ('Hay dos contenedores.', lateral, True, False), ('', bilateral, True, False)):
             with self.subTest(contexto=contexto, inventario=inventario, apoyo=apoyo):
-                etapas = {'retiros': [], 'inicio': [seco], 'contenedores': [lateral, seco],
+                etapas = {'retiros': [], 'inicio': [seco], 'contenedores': [inventario],
                           'decision': [lateral, seco], 'tipos': [inventario]}
                 def leer(modelo, texto, fotos, etapa, *args, **opciones):
                     return {'confirmadas': dict.fromkeys(etapas[etapa], 'Cuerpo a la derecha.'), 'dudosas': {}}
@@ -411,84 +346,12 @@ class Configuracion(unittest.TestCase):
                 with M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer), \
                         patch.object(prueba, '_reciclable_en_el_borde', return_value=apoyo) as lector:
                     fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)),
-                        {'probabilidades': [{'key': lateral, 'score': .6}]},
                         prueba.TIPOS, perfil.verificadores, contexto=contexto)
-                esperado = {inventario: [perfil.verificadores[1]]}
+                esperado = {inventario: list(perfil.verificadores[:2]) if inventario == lateral else [perfil.verificadores[1]]}
                 if consultar and apoyo:
                     esperado[seco] = list(perfil.verificadores[:2])
                 self.assertEqual(fuentes, esperado)
                 self.assertEqual(lector.called, consultar)
-
-    def test_restablece_solo_secos_con_corroboracion_regional(self):
-        import prueba_completo as prueba
-        from unittest.mock import Mock
-
-        lateral, bilateral, secos = prueba.TIPOS
-        for reservas, contexto, apoyo, inventario, activar in (
-            (True, '', True, [bilateral], True),
-            (True, '', False, [bilateral], True),
-            (False, '', True, [bilateral], False),
-            (True, 'Hay dos contenedores.', True, [bilateral], False),
-            (True, '', True, [bilateral, secos], False),
-        ):
-            with self.subTest(reservas=reservas, contexto=contexto, apoyo=apoyo, inventario=inventario):
-                perfil = perfil_con_reservas() if reservas else perfiles()['prueba']
-                etapas = {'retiros': [], 'inicio': [], 'contenedores': [], 'tipos': inventario,
-                          'decision': [lateral, secos]}
-                def leer(modelo, texto, vistas, etapa, *args, **opciones):
-                    return {'confirmadas': dict.fromkeys(etapas[etapa], 'Cuerpo visible.'), 'dudosas': {}}
-
-                corrobora = Mock(return_value=apoyo)
-                img = Image.new('RGB', (48, 48))
-                local = {'probabilidades': [{'key': secos, 'score': .6}], 'predichas': []}
-                with M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer):
-                    fuentes, _, _ = prueba.clasificar(img, local, prueba.TIPOS, perfil.verificadores,
-                                                      contexto=contexto, corroborar_reciclables=corrobora)
-                self.assertEqual(corrobora.called, activar)
-                esperado = set(inventario) | ({secos} if activar and apoyo else set())
-                self.assertEqual(set(fuentes), esperado)
-                self.assertEqual(fuentes[bilateral], [perfil.verificadores[1]])
-                if activar and apoyo:
-                    self.assertEqual(fuentes[secos], [perfil.verificadores[0], 'modelo_local'])
-
-    def test_inventario_corroborado_por_la_foto_y_el_modelo_local(self):
-        import prueba_completo as prueba
-
-        lateral, bilateral, secos = prueba.TIPOS
-        perfil = perfiles()['prueba']
-        for decision, recipientes, local, ultima, contexto, solo_lector, acuerdo in (
-            ([lateral, secos], [secos, lateral], [lateral, secos], [bilateral], '', [], [lateral, secos]),
-            ([], [], ['recoleccion'], [bilateral], '', [], []),
-            ([], [], [], [bilateral], '', [bilateral], []),
-            ([secos], [secos], [lateral, secos], [bilateral], '', [bilateral], []),
-            ([secos], [], [secos], [bilateral], '', [bilateral], []),
-            ([secos], None, [secos], [bilateral], '', [bilateral], []),
-            ([secos], [secos], [secos], [bilateral], 'Hay un contenedor.', [bilateral], []),
-            ([secos], [secos], [secos], [secos], '', [secos], []),
-            ([lateral], [lateral], [lateral, secos], [bilateral], '', [], [lateral]),
-            ([bilateral], [bilateral, secos], [bilateral], [lateral, secos], '', [secos], [bilateral]),
-            ([lateral], [bilateral], [lateral, secos], [bilateral], '', [bilateral], []),
-            ([lateral], [lateral], [lateral, bilateral], [bilateral], '', [bilateral], []),
-            ([lateral], [lateral], [lateral, secos], [lateral, bilateral], '', [lateral, bilateral], []),
-            ([lateral], [lateral], [lateral, secos], [bilateral], 'Hay un contenedor.', [bilateral], []),
-        ):
-            with self.subTest(decision=decision, recipientes=recipientes, local=local, contexto=contexto):
-                etapas = {'inicio': [], 'retiros': [], 'decision': decision, 'tipos': ultima,
-                          'contenedores': recipientes}
-
-                def leer(modelo, texto, vistas, etapa, *args, **opciones):
-                    if etapas[etapa] is None:
-                        return None
-                    return {'confirmadas': dict.fromkeys(etapas[etapa], 'Recipiente a la vista.'), 'dudosas': {}}
-
-                datos = {'probabilidades': [{'key': secos, 'score': .6}],
-                         'predichas': [{'key': k} for k in local]}
-                with M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer):
-                    fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)), datos,
-                                                      prueba.TIPOS, perfil.verificadores, contexto=contexto)
-                sol, luna, _ = perfil.verificadores
-                esperado = dict.fromkeys(solo_lector, [luna]) | dict.fromkeys(acuerdo, [sol, luna, 'modelo_local'])
-                self.assertEqual(fuentes, esperado)
 
     def test_venta_requiere_saldo_y_evidencia_del_producto_en_la_calle(self):
         import prueba_completo as prueba
@@ -528,7 +391,6 @@ class Configuracion(unittest.TestCase):
 
                 with M.usar(replace(perfil, saldo_prueba=Decimal(saldo))), patch.object(V, '_llamar', side_effect=responder):
                     fuentes, _, lectura = prueba.clasificar(Image.new('RGB', (20, 20)),
-                        {'probabilidades': [{'key': 'manteros', 'score': .75}]},
                         claves, perfil.verificadores, contexto='Consultan por un puesto.')
                 self.assertEqual(list(fuentes), esperado)
                 self.assertEqual(lectura['pedidos']['manteros'], 'compatible' if 'manteros' in fuentes else 'neutral')
@@ -579,7 +441,7 @@ class Configuracion(unittest.TestCase):
 
                 with M.usar(perfil), patch.object(V, '_llamar', side_effect=responder):
                     fuentes, _, lectura = prueba.clasificar(
-                        Image.new('RGB', (20, 20)), {'probabilidades': []}, claves, perfil.verificadores,
+                        Image.new('RGB', (20, 20)), claves, perfil.verificadores,
                         contexto=contexto)
                 self.assertEqual(list(fuentes), esperado)
                 self.assertEqual([c['key'] for c in lectura['categorias']], esperado)
@@ -621,7 +483,6 @@ class Configuracion(unittest.TestCase):
 
                 with M.usar(perfil), patch.object(V, '_llamar', side_effect=responder):
                     fuentes, dudas, lectura = prueba.clasificar(Image.new('RGB', (20, 20)),
-                        {'probabilidades': [{'key': 'retiro_escombros', 'score': .6}]},
                         claves, perfil.verificadores, contexto='Laprida 1304. Bolsas de escombros')
                 self.assertEqual('retiro_escombros' in fuentes, confirma)
                 self.assertEqual(llamadas.count('prueba_carga'), int(respaldo != 'contradice'))
@@ -689,7 +550,6 @@ class Configuracion(unittest.TestCase):
 
                 with M.usar(replace(perfil, saldo_prueba=Decimal(saldo))), patch.object(V, '_llamar', side_effect=responder):
                     fuentes, dudas, lectura = prueba.clasificar(Image.new('RGB', (20, 20)),
-                        {'probabilidades': [{'key': 'retiro_escombros', 'score': .92}]},
                         claves, perfil.verificadores, contexto=contexto)
                 sin_pedido = contexto in ('', 'Av. del Parque 230', '9 de Julio 1234')
                 self.assertEqual(llamadas.count('prueba_carga'), int(activada and saldo == '.01' and sin_pedido))
@@ -749,8 +609,6 @@ class Configuracion(unittest.TestCase):
         import prueba_completo as prueba
 
         perfil = perfiles()['prueba']
-        local = {'probabilidades': [{'key': 'retiro_escombros', 'score': .65},
-                                    {'key': 'recoleccion', 'score': .60}]}
         bolsas = 'Bolsas negras junto al cantero.'
         for texto, pedido, aparte, esperado in (
             (bolsas, {}, '', {'retiro_escombros'}),
@@ -765,12 +623,12 @@ class Configuracion(unittest.TestCase):
                 if etapa == 'decision':
                     return {'confirmadas': {'recoleccion': texto}, 'dudosas': {}, 'pedidos': pedido.copy()}
                 otros = {'recoleccion': aparte} if aparte and etapa == 'retiros' else {}
-                return {'confirmadas': otros, 'dudosas': {}}
+                return {'confirmadas': otros, 'dudosas': {'retiro_escombros': 'Bolsas opacas.'}}
 
             with (self.subTest(texto=texto, pedido=pedido, aparte=aparte), M.usar(perfil),
                   patch.object(prueba, '_leer', side_effect=leer),
                   patch.object(prueba, '_revisar_carga', return_value=('Aristas y polvo de obra.', None, None, None)) as carga):
-                fuentes, _, lector = prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'],
+                fuentes, _, lector = prueba.clasificar(Image.new('RGB', (20, 20)), prueba.GRUPOS['retiros'],
                                                        perfil.verificadores, contexto='Av. del Parque 123')
                 self.assertEqual(set(fuentes), esperado)
                 self.assertEqual(lector['pedidos'], pedido)
@@ -780,8 +638,6 @@ class Configuracion(unittest.TestCase):
         import prueba_completo as prueba
 
         perfil = perfil_con_reservas()
-        local = {'probabilidades': [{'key': 'retiro_escombros', 'score': .65},
-                                    {'key': 'recoleccion', 'score': .60}]}
         limites = {}
 
         def responder(modelo, mensajes, *, etapa, max_tokens, **opciones):
@@ -790,21 +646,15 @@ class Configuracion(unittest.TestCase):
                                'dudosas': [], 'pedidos': []})
 
         with M.usar(perfil), patch.object(V, '_llamar', side_effect=responder):
-            fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'],
+            fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)), prueba.GRUPOS['retiros'],
                                               perfil.verificadores, contexto='Av. del Parque 123')
         self.assertEqual(limites, {'prueba_retiros': 1400, 'prueba_inicio': 1400, 'prueba_decision': 550})
         self.assertEqual(set(fuentes), {'recoleccion'})
 
-    def test_prueba_retiros_amplia_el_limite_si_coinciden_las_dos_senales_de_escombros(self):
+    def test_retiros_tiene_margen_para_contar_sin_esperar_la_primera_lectura(self):
         import prueba_completo as prueba
 
-        normal = perfiles()['prueba']
-        for perfil, obra, mixtos, esperado in (
-            (normal, .98, .95, 2100), (normal, .979, .95, 1400), (normal, .98, .949, 1400),
-            (normal, 1, None, 1400), (perfil_con_reservas(), 1, 1, 1400),
-        ):
-            local = {'probabilidades': [{'key': 'retiro_escombros', 'score': obra},
-                                        {'key': 'recoleccion', 'score': .02}], 'escombros_mixtos': mixtos}
+        for perfil, esperado in ((perfiles()['prueba'], 2100), (perfil_con_reservas(), 1400)):
             limites = []
 
             def responder(modelo, mensajes, *, etapa, max_tokens, **opciones):
@@ -812,9 +662,9 @@ class Configuracion(unittest.TestCase):
                 return json.dumps({'confirmadas': [{'key': 'retiro_escombros', 'evidencia': 'Sacos de obra.'}],
                                    'dudosas': []})
 
-            with (self.subTest(obra=obra, mixtos=mixtos, limite=esperado), M.usar(perfil),
+            with (self.subTest(limite=esperado), M.usar(perfil),
                   patch.object(V, '_llamar', side_effect=responder)):
-                prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'], perfil.verificadores)
+                prueba.clasificar(Image.new('RGB', (20, 20)), prueba.GRUPOS['retiros'], perfil.verificadores)
                 self.assertCountEqual(limites, [('prueba_retiros', esperado), ('prueba_inicio', 1400),
                                                 ('prueba_decision', 550)])
 
@@ -822,19 +672,18 @@ class Configuracion(unittest.TestCase):
         import prueba_completo as prueba
 
         perfil = perfiles()['prueba']
-        local = {'probabilidades': [{'key': 'retiro_escombros', 'score': .99},
-                                    {'key': 'recoleccion', 'score': .61}], 'escombros_mixtos': .97}
         for motivo in ({'material': 'incompatible_visible'}, {'ubicacion': 'privada'},
                        {'presentacion': 'solo_bolson_izado'}):
             def leer(modelo, texto, vistas, etapa, *args, **kw):
                 if etapa == 'alcance':
                     return {'ubicacion': 'publica', 'presentacion': 'sacos_portables_o_suelto',
                             'material': 'tapado_o_ambiguo', 'residuos_comunes_aparte': 'no', **motivo}
-                return {'confirmadas': {'recoleccion': 'Bolsas en la vereda.'}, 'dudosas': {}, 'pedidos': {}}
+                clave = 'retiro_escombros' if etapa == 'inicio' else 'recoleccion'
+                return {'confirmadas': {clave: 'Bolsas en la vereda.'}, 'dudosas': {}, 'pedidos': {}}
 
             with (self.subTest(motivo=motivo), M.usar(perfil), patch.object(prueba, '_leer', side_effect=leer),
                   patch.object(prueba, '_revisar_carga') as carga):
-                fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)), local, prueba.GRUPOS['retiros'],
+                fuentes, _, _ = prueba.clasificar(Image.new('RGB', (20, 20)), prueba.GRUPOS['retiros'],
                                                   perfil.verificadores, contexto='Av. del Parque 123')
                 self.assertEqual(set(fuentes), {'recoleccion'})
                 carga.assert_not_called()
@@ -858,8 +707,7 @@ class Configuracion(unittest.TestCase):
                     return 'Dos bolsas paradas en bloque, con cuello sobrante.', None, 2, None
 
                 with patch.object(prueba, '_leer', side_effect=leer), patch.object(prueba, '_revisar_carga', side_effect=carga):
-                    fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), {},
-                        ('recoleccion', 'retiro_escombros'), ('t/sol', 't/luna', 't/apoyo'))
+                    fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), ('recoleccion', 'retiro_escombros'), ('t/sol', 't/luna', 't/apoyo'))
                 self.assertEqual(etapas, ['t/sol'] if consulta else [])
                 self.assertEqual(fuentes, {'retiro_escombros': ['t/sol']} if consulta else {})
                 self.assertEqual(dudas, {} if consulta else {'recoleccion': motivo})
@@ -869,7 +717,6 @@ class Configuracion(unittest.TestCase):
 
         pila = {'ubicacion': 'publica', 'presentacion': 'sacos_portables_o_suelto',
                 'material': 'tapado_o_ambiguo', 'residuos_comunes_aparte': 'no', 'evidencia': 'Sacos cerrados.'}
-        local = {'probabilidades': [{'key': 'retiro_escombros', 'score': .99}], 'escombros_mixtos': .97}
         for comunes, presentacion, esperado in (
             ('Bolsas negras agrupadas sobre la vereda.', pila['presentacion'], ['retiro_escombros']),
             ('Cajas sobre el contenedor y bolsas negras.', pila['presentacion'], ['recoleccion', 'retiro_escombros']),
@@ -879,13 +726,12 @@ class Configuracion(unittest.TestCase):
                 def leer(modelo, texto, vistas, etapa, permitidas=None, *args, **opciones):
                     if etapa == 'alcance':
                         return dict(pila, presentacion=presentacion)
-                    confirmadas = {'recoleccion': comunes} if etapa == 'decision' else {}
+                    confirmadas = {'recoleccion': comunes} if etapa == 'decision' else {'retiro_escombros': 'Sacos.'}
                     return {'confirmadas': confirmadas, 'dudosas': {}}
 
                 with patch.object(prueba, '_leer', side_effect=leer), \
                         patch.object(prueba, '_revisar_carga', return_value=('Sacos parados en bloque.', None, 2, None)) as carga:
-                    fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), local,
-                        ('recoleccion', 'retiro_escombros'), ('t/sol', 't/luna', 't/apoyo'))
+                    fuentes, dudas, _ = prueba.clasificar(Image.new('RGB', (20, 20)), ('recoleccion', 'retiro_escombros'), ('t/sol', 't/luna', 't/apoyo'))
                 self.assertEqual(sorted(fuentes), esperado)
                 self.assertEqual(carga.call_count, int('retiro_escombros' in esperado))
                 self.assertEqual(dudas, {})
@@ -900,7 +746,6 @@ class Configuracion(unittest.TestCase):
                          _RESERVAS | {'prueba_decision': '0.01'}):
             p = M.cargar(V, {}, base | {'PRUEBA_RESERVAS_USD': json.dumps(reservas)})
             self.assertEqual(p['prueba'].motivo, 'configuracion_invalida')
-            self.assertEqual(p['alto'].version, sin_reservas['alto'].version)
 
     def test_reserva_por_lector_admite_el_par_y_conserva_los_dos_votos(self):
         import patentes
@@ -948,13 +793,11 @@ class Configuracion(unittest.TestCase):
         base = M.cargar(V, {}, env | {'PRUEBA_RESERVAS_USD': json.dumps(_RESERVAS)})
         nueva = M.cargar(V, {}, env | {'PRUEBA_RESERVAS_USD': json.dumps(
             _RESERVAS | {'leer_chapa': {'t/chapa-a': '.0045', 't/chapa-b': '.0021'}})})
-        self.assertEqual(nueva['alto'].version, base['alto'].version)
         self.assertNotEqual(nueva['prueba'].version, base['prueba'].version)
         for valor in ({}, {'chapa-a': '.0045'}, {'t/chapa-a': 'NaN'}, {'t/chapa-a': '.02'}):
             with self.subTest(valor=valor):
                 p = M.cargar(V, {}, env | {'PRUEBA_RESERVAS_USD': json.dumps(_RESERVAS | {'leer_chapa': valor})})
                 self.assertEqual(p['prueba'].motivo, 'configuracion_invalida')
-                self.assertEqual(p['alto'].version, base['alto'].version)
 
     def test_no_gasta_en_una_lectura_suelta_si_las_dos_lecturas_no_caben(self):
         import patentes
@@ -993,45 +836,23 @@ class Configuracion(unittest.TestCase):
             salida = M.completar({'detalle': {'verificacion': {'activa': True}}})
             self.assertIn('presupuesto_api_insuficiente', salida['analisis_limitaciones'])
 
-    def test_heredado_ausente_y_vacio_conservan_interpretacion(self):
-        for legado in ([], ['t/a'], ['t/a', 't/a'], ['t/a', 't/b', 't/c', 't/d']):
-            with patch.object(V, 'VERIFICADORES', legado):
-                p = M.cargar(V, {}, {})
-            self.assertEqual(p['alto'].verificadores, tuple(legado))
-            self.assertIsNone(p['alto'].motivo)
-            self.assertEqual(p['bajo'].motivo, 'no_configurado')
+    def test_un_solo_perfil_sin_herencia_ni_respaldo_local(self):
+        for valor in ('', 't/a,', 't/a,t/a,t/c', 't/a,t/b', 'http://privado', 'sk-secreto'):
+            p = M.cargar(V, {}, {'VERIFICADORES_PRUEBA': valor, 'VERIFICADORES_ALTO': 't/a,t/b,t/c'})
+            self.assertEqual(list(p), ['prueba'])
+            self.assertEqual(p['prueba'].motivo, 'configuracion_invalida')
+            self.assertEqual(p['prueba'].verificadores, ())
+        self.assertEqual(M.cargar(V, {}, {})['prueba'].motivo, 'no_configurado')
 
-    def test_listas_dirigidas_y_huella_usan_la_configuracion(self):
-        concepto = 'VERIFICADORES_RESIDUOS'
-        self.assertIsNone(M.leer_modelos(concepto, ausente=None, entorno={}))
-        self.assertEqual(M.leer_modelos(concepto, entorno={concepto: ''}), ())
-        self.assertEqual(M.leer_modelos(concepto, entorno={concepto: 'prueba/a, prueba/b, prueba/a'}),
-                         ('prueba/a', 'prueba/b'))
-        with self.assertRaises(ValueError):
-            M.leer_modelos(concepto, entorno={concepto: 'sin-proveedor'})
-        antes = M.cargar(V, {}, {concepto: 'prueba/a'})
-        despues = M.cargar(V, {}, {concepto: 'prueba/b'})
-        self.assertNotEqual(antes['alto'].version, despues['alto'].version)
-        self.assertEqual(antes['medio'].version, despues['medio'].version)
-
-    def test_listas_explicitas_invalidas_aisladas(self):
-        for valor in ('', 't/a,', 't/a,t/a', 't/a,t/b', 'http://privado', 'sk-secreto'):
-            p = M.cargar(V, {}, {'VERIFICADORES_BAJO': valor})
-            self.assertEqual(p['bajo'].motivo, 'configuracion_invalida')
-            self.assertIsNone(p['alto'].motivo)
-        p = M.cargar(V, {}, {'VERIFICADORES_ALTO': ''})
-        self.assertEqual(p['alto'].motivo, 'configuracion_invalida')
-
-    def test_version_por_modo_y_perfiles_inmutables(self):
-        a = M.cargar(V, {}, {'VERIFICADORES_BAJO': ' t/a '})
-        b = M.cargar(V, {}, {'VERIFICADORES_BAJO': 't/b'})
-        self.assertEqual(a['alto'].version, b['alto'].version)
-        self.assertNotEqual(a['bajo'].version, b['bajo'].version)
-        self.assertEqual(a['bajo'].verificadores, ('t/a',))
+    def test_version_por_lector_y_perfil_inmutable(self):
+        a = M.cargar(V, {}, {'VERIFICADORES_PRUEBA': ' t/a,t/b,t/c '})
+        b = M.cargar(V, {}, {'VERIFICADORES_PRUEBA': 't/b,t/a,t/c'})
+        self.assertNotEqual(a['prueba'].version, b['prueba'].version)
+        self.assertEqual(a['prueba'].verificadores, ('t/a', 't/b', 't/c'))
         with self.assertRaises(Exception):
-            a['bajo'].modo = 'alto'
+            a['prueba'].modo = 'alto'
         with self.assertRaises(TypeError):
-            a['alto'] = b['alto']
+            a['prueba'] = b['prueba']
 
     def test_composicion_y_estado_en_hilos(self):
         ps = perfiles()
@@ -1104,6 +925,57 @@ class Configuracion(unittest.TestCase):
         self.assertNotIn('etapa_fallida', r['analisis_limitaciones'])
 
 
+def _foto_con_banda(panel=(51, 57, 53), arriba=None, blanco=(158, 158, 158), fondo=(37, 37, 37)):
+    from PIL import ImageDraw
+    img = Image.new('RGB', (800, 600), fondo)
+    dibujo = ImageDraw.Draw(img)
+    dibujo.rectangle((240, 300, 319, 419), fill=panel)
+    dibujo.rectangle((240, 160, 319, 259), fill=arriba or panel)
+    dibujo.rectangle((320, 300, 379, 399), fill=blanco)
+    for y in (300, 360):
+        dibujo.rectangle((320, y, 379, y + 39), fill=(163, 41, 37))
+    return img
+
+
+class ColorNocturno(unittest.TestCase):
+    def test_exige_dos_zonas_y_descarta_dominante_de_la_luz(self):
+        import prueba_completo as prueba
+        from PIL import ImageOps
+
+        img = _foto_con_banda()
+        self.assertIn('izquierda', prueba._matiz_junto_a_banda(img))
+        self.assertIn('derecha', prueba._matiz_junto_a_banda(ImageOps.mirror(img)))
+        for opciones in ({'panel': (50, 50, 50)}, {'arriba': (70, 70, 70)},
+                         {'blanco': (155, 163, 155)}, {'fondo': (208, 208, 208)}):
+            with self.subTest(opciones=opciones):
+                self.assertIsNone(prueba._matiz_junto_a_banda(_foto_con_banda(**opciones)))
+
+    def test_una_lectura_incompleta_no_reclasifica_ni_se_guarda_en_cache(self):
+        import prueba_completo as prueba
+        import servidor as S
+
+        perfil = perfiles()['prueba']
+        for respuesta in ('{}', OSError('sin respuesta')):
+            with self.subTest(respuesta=respuesta), M.usar(perfil), patch.object(
+                    V, '_llamar', side_effect=[respuesta]) as llamar:
+                self.assertIsNone(prueba._revisar_color_nocturno(perfil.verificadores[1], _foto_con_banda()))
+                llamar.assert_called_once()
+                r = M.completar({'detalle': {'verificacion': {'activa': True}}})
+                self.assertEqual(r['analisis_estado'], 'parcial')
+                self.assertFalse(S._cacheable(r))
+                self.assertIn('solo_revision_color_pendiente', r['analisis_limitaciones'])
+                M.fallo('prueba_inicio')
+                self.assertNotIn('solo_revision_color_pendiente', M.completar(r)['analisis_limitaciones'])
+
+    def test_la_revision_opcional_no_reserva_si_falta_saldo(self):
+        import prueba_completo as prueba
+        perfil = replace(perfil_con_reservas(), saldo_prueba=Decimal('.0085'))
+        with M.usar(perfil), patch.object(V, '_llamar') as llamar:
+            self.assertIsNone(prueba._revisar_color_nocturno(perfil.verificadores[1], _foto_con_banda()))
+            llamar.assert_not_called()
+            self.assertNotIn('presupuesto_api_insuficiente', M.completar({})['analisis_limitaciones'])
+
+
 @unittest.skipUnless('servidor' in sys.modules, 'Ejecutar con pruebas.py, sin cargar pesos')
 class ApiModos(unittest.TestCase):
     def setUp(self):
@@ -1118,8 +990,6 @@ class ApiModos(unittest.TestCase):
         self.pila.enter_context(patch.object(S, '_cache', __import__('collections').OrderedDict()))
         self.pila.enter_context(patch.object(S, 'CACHE_MAX', 20))
         self.pila.enter_context(patch.object(S, '_hay_cuota', return_value=True))
-        self.pila.enter_context(patch.object(S, 'clasificar_local', return_value={
-            'predichas': [], 'probabilidades': [], 'gravedad': {}}))
         self.pila.enter_context(patch.object(S, '_calidad_segura', return_value=None))
         self.pila.enter_context(patch.object(V, 'api_key', return_value='prueba'))
         self.pila.enter_context(patch.object(V, '_llamar', _LLAMAR))
@@ -1157,6 +1027,60 @@ class ApiModos(unittest.TestCase):
         return self.cliente.post(ruta, files={'file': ('foto.jpg', self.foto, 'image/jpeg')},
                                  data={} if modo is None else {'modo': modo}, **kw)
 
+    def test_color_nocturno_solo_corrige_un_recipiente_con_rasgo_propio_y_conserva_retiro(self):
+        import prueba_completo as prueba
+
+        lateral, bilateral, secos = prueba.TIPOS
+        datos = io.BytesIO()
+        _foto_con_banda().save(datos, 'PNG')
+        self.foto = datos.getvalue()
+        lectura = dict(recipientes='uno', matiz='plastico_del_cuerpo', rasgo='ranura_reciclables',
+                       evidencia='Ranura en el techo del contenedor verde.')
+        retiro = {'key': 'retiro_muebles', 'evidencia': 'Rejilla descartada en la vereda.'}
+
+        def http(req, *_):
+            cuerpo = json.loads(req.data)
+            campos = cuerpo['response_format']['json_schema']['schema']['properties']
+            self.llamadas.append(cuerpo['model'])
+            if 'matiz' in campos:
+                resultado = lectura | cambios
+            elif 'objetos' in campos:
+                resultado = dict(confirmadas=tipos + [retiro], dudosas=[], objetos=['rejilla'], objeto_cant=1)
+            elif 'bolsas_visibles' in campos:
+                resultado = dict(confirmadas=[retiro], dudosas=[])
+            else:
+                resultado = dict(confirmadas=tipos, dudosas=[])
+            return {'usage': {'total_tokens': 10, 'cost': .001}, 'choices': [{
+                'finish_reason': 'stop', 'message': {'content': json.dumps(resultado)}}]}
+
+        for originales, cambios, esperados, consultas in (
+                ([lateral], {}, [secos], 5),
+                ([lateral], {'rasgo': 'otro'}, [lateral], 5),
+                ([lateral], {'recipientes': 'varios'}, [lateral], 5),
+                ([lateral], {'matiz': 'reflejo_o_entorno'}, [lateral], 5),
+                ([lateral], {'rasgo': 'indeterminado'}, [lateral], 5),
+                ([lateral, secos], {}, [lateral, secos], 4),
+                ([bilateral], {}, [bilateral], 4)):
+            with self.subTest(originales=originales, cambios=cambios), patch.object(V, '_pedir_http', side_effect=http):
+                tipos = [{'key': k, 'evidencia': 'Contenedor junto al cordón.'} for k in originales]
+                self.S._cache.clear()
+                self.llamadas.clear()
+                r = self.post().json()
+                self.assertEqual(r['analisis_estado'], 'completo')
+                self.assertEqual([c['key'] for c in r['elementos_detectados']], esperados)
+                self.assertEqual([c['key'] for c in r['problemas']], ['retiro_muebles'])
+                self.assertEqual(r['problemas'][0]['objetos'], ['rejilla'])
+                self.assertEqual(r['problemas'][0]['objeto_cant'], 1)
+                self.assertEqual(r['solicitudes_sugeridas']['servicios'], ['retiro_muebles'])
+                self.assertEqual(r['consumo_api']['intentos'], consultas)
+                self.assertAlmostEqual(r['costo_api'], .001 * consultas)
+                if esperados == [secos]:
+                    self.assertEqual(r['modelos'][0]['categorias'][0]['anulada_por'], 'revision_color_nocturno')
+                    self.assertEqual(r['modelos'][1]['modelo'], 't/dirigidos')
+                    self.assertEqual(r['modelos'][1]['categorias'][0]['key'], secos)
+                self.assertEqual(self.post('prueba').json()['consumo_api']['intentos'], 0)
+                self.assertEqual(len(self.llamadas), consultas)
+
     def test_semaforo_en_decision_sin_consultas_extra(self):
         senal = {'tipo': 'vehicular', 'problema': 'girado_obstruido',
                  'evidencia': 'El módulo amarillo apunta hacia el costado.'}
@@ -1187,29 +1111,34 @@ class ApiModos(unittest.TestCase):
         r = self.cliente.get('/salud')
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.json()['verificacion'])
-        self.assertEqual(r.json()['verificadores'], list(self.ps['alto'].verificadores))
+        self.assertEqual(r.json()['verificadores'], list(self.ps['prueba'].verificadores))
+        self.assertEqual([p['modo'] for p in r.json()['modos_analisis']], ['prueba'])
+        self.assertNotIn('modelo_local', self.cliente.get('/').text)
+        self.assertFalse(hasattr(self.S, 'clasificar_local'))
 
-    def test_perfiles_reales_llamadas_y_cache_por_modo(self):
-        # Económico: un lector. Medio y Completo agregan encuadre y aptitud
-        # por lector; Completo también ejecuta el especialista de contenedores.
-        for modo, cantidad in [('bajo', 1), ('medio', 6), ('alto', 13)]:
+    def test_alias_y_modo_omitido_comparten_decision_cache_y_costo(self):
+        for modo in (None, 'bajo', 'medio', 'alto', 'prueba'):
             with self.subTest(modo=modo):
+                self.S._cache.clear()
                 self.llamadas.clear()
-                r = self.post(modo)
+                with patch.object(V, 'verificar', side_effect=AssertionError('clasificador anterior')):
+                    r = self.post(modo)
                 self.assertEqual(r.status_code, 200, r.text)
                 d = r.json()
-                self.assertEqual(d['modo'], modo)
-                self.assertEqual(d['modo_version'], self.ps[modo].version)
+                self.assertEqual(d['modo'], 'prueba')
+                self.assertEqual(d['modo_version'], self.ps['prueba'].version)
+                self.assertNotIn('modelo_local', d)
                 self.assertEqual(d['analisis_estado'], 'completo', d)
-                self.assertEqual(len(self.llamadas), cantidad, self.llamadas)
-                self.assertEqual(d['tokens_api'], 10 * cantidad)
-                self.assertAlmostEqual(d['costo_api'], .001 * cantidad, places=6)
-                cache = self.post(modo, '/trabajos').json()
-                self.assertIsNone(cache['trabajo'])
-                self.assertEqual(cache['resultado'], d)
-                self.assertEqual(cache['modo'], modo)
-                self.assertEqual(len(self.llamadas), cantidad)
-        self.assertEqual(self.post().json(), self.post('alto').json())
+                self.assertEqual(d['tokens_api'], 30)
+                self.assertEqual(d['costo_api'], .003)
+                for alias in (None, 'bajo', 'medio', 'alto', 'prueba'):
+                    cache = self.post(alias, '/trabajos').json()
+                    self.assertIsNone(cache['trabajo'])
+                    self.assertEqual(cache['modo'], 'prueba')
+                    consumo = cache['resultado']['consumo_api']
+                    self.assertEqual(consumo['origen_cache'], d['consumo_api']['pedido'])
+                    self.assertEqual(consumo['intentos'], 0)
+                self.assertEqual(len(self.llamadas), 3)
 
     def test_parametros_invalidos_sin_llamadas(self):
         for ruta in ('/clasificar', '/trabajos'):
@@ -1230,7 +1159,7 @@ class ApiModos(unittest.TestCase):
         self.assertEqual([x['key'] for x in d['problemas']], ['retiro_muebles'])
         self.assertEqual([x['model'] for x in self.llamadas].count('t/dirigidos'), 2)
         self.assertEqual(self.llamadas[-1]['model'], 't/decision')
-        self.assertEqual([x['max_tokens'] for x in self.llamadas], [1400, 1400, 550])
+        self.assertCountEqual([x['max_tokens'] for x in self.llamadas], [1400, 2100, 550])
         self.assertTrue(all(x['provider']['require_parameters'] for x in self.llamadas))
         self.assertTrue(all(not {'temperature', 'top_p', 'seed'} & x.keys() for x in self.llamadas))
         self.assertEqual(d['costo_api'], .003)
@@ -1329,14 +1258,14 @@ class ApiModos(unittest.TestCase):
                       patch.object(V, '_pedir_http', side_effect=http)):
                     respuesta = self.post('prueba')
                 self.assertEqual(respuesta.status_code, 200, respuesta.text)
-                self.assertEqual([c['max_tokens'] for c in self.llamadas], [1400, 1400, limite])
+                self.assertCountEqual([c['max_tokens'] for c in self.llamadas],
+                                      [1400, 1400 if perfil.reservas_prueba else 2100, limite])
                 self.assertEqual(respuesta.json()['analisis_estado'], 'completo')
                 self.assertEqual(respuesta.json()['consumo_api']['intentos'], 3)
 
     def test_prueba_reserva_la_decision_antes_del_apoyo_de_contenedores(self):
         perfil = perfil_con_reservas()
         clave = 'contenedor_humedos_lateral'
-        local = {'predichas': [], 'probabilidades': [{'key': clave, 'score': .8}], 'gravedad': {}}
         costos = {'prueba_inicio': .000393925, 'prueba_retiros': .000588925,
                   'prueba_contenedores': .00101255, 'prueba_decision': .007686, 'prueba_tipos': .00063155}
 
@@ -1357,14 +1286,13 @@ class ApiModos(unittest.TestCase):
             return {'usage': {'cost': costos[etapa], 'total_tokens': 15}, 'choices': [{
                 'finish_reason': 'length' if etapa == 'prueba_contenedores' else 'stop',
                 'message': {'content': json.dumps({'confirmadas': hallazgos if etapa in (
-                    'prueba_decision', 'prueba_tipos') else [], 'dudosas': []})}}]}
+                    'prueba_inicio', 'prueba_decision', 'prueba_tipos') else [], 'dudosas': []})}}]}
 
         for activo in (False, True):
             with self.subTest(activo=activo):
                 self.llamadas.clear()
                 modos = self.ps | {'prueba': perfil} if activo else self.ps
                 with (patch.object(self.S, 'PERFILES', modos),
-                      patch.object(self.S, 'clasificar_local', return_value=local),
                       patch.object(V, '_pedir_http', side_effect=http)):
                     respuesta = self.post('prueba')
                 self.assertEqual(respuesta.status_code, 200, respuesta.text)
@@ -1456,10 +1384,9 @@ class ApiModos(unittest.TestCase):
     def test_prueba_pide_evidencia_independiente_de_obstruccion_en_un_puesto(self):
         from prueba_completo import _decision
         claves = ('manteros', 'obstruccion')
-        self.assertNotIn('barrera independiente', _decision([], {'obstruccion': .9}, claves))
-        self.assertIn('barrera independiente', _decision([], {'manteros': .9}, claves))
+        self.assertNotIn('barrera independiente', _decision([], claves))
         self.assertIn('barrera independiente', _decision([{'confirmadas': {
-            'manteros': 'Puesto con mercadería exhibida.'}, 'dudosas': {}}], {}, claves))
+            'manteros': 'Puesto con mercadería exhibida.'}, 'dudosas': {}}], claves))
 
     def test_volquete_revisado_conserva_servicios_y_distingue_el_contenedor(self):
         municipal = 'contenedor_desbordado'
@@ -1561,15 +1488,12 @@ class ApiModos(unittest.TestCase):
 
     def test_rotura_de_contenedor_vista_por_un_solo_lector_queda_en_duda(self):
         reparacion = 'reparacion_contenedor'
-        for contexto, previa, local, esperar_reclamo in (
-                ('Quintana bocayuva 950', False, .2, False),
-                ('', False, .2, False),
-                ('contenedor roto en la esquina', False, .001, True),
-                ('', True, .2, True),
-                # 8147: dos lectores describen una grieta que el modelo local descarta.
-                ('Quintana bocayuva 950', True, .0014, False),
-                ('', False, .6, True)):
-            with self.subTest(contexto=contexto, previa=previa, local=local):
+        for contexto, previa, esperar_reclamo in (
+                ('Quintana bocayuva 950', False, False),
+                ('', False, False),
+                ('contenedor roto en la esquina', False, True),
+                ('', True, True)):
+            with self.subTest(contexto=contexto, previa=previa):
                 def responder(modelo, mensajes, **opciones):
                     etapa = opciones['etapa']
                     datos = {'confirmadas': [], 'dudosas': []}
@@ -1582,8 +1506,7 @@ class ApiModos(unittest.TestCase):
                     return json.dumps(datos)
 
                 with patch.object(self.S, '_cache', __import__('collections').OrderedDict()), patch.object(
-                        V, '_llamar', side_effect=responder), patch.object(self.S, 'clasificar_local', return_value={
-                            'probabilidades': [{'key': reparacion, 'score': local}], 'predichas': []}):
+                        V, '_llamar', side_effect=responder):
                     r = self.cliente.post('/clasificar', files={'file': ('foto.jpg', self.foto, 'image/jpeg')},
                                           data={'modo': 'prueba', 'contexto': contexto})
                 self.assertEqual(r.status_code, 200, r.text)
@@ -1688,7 +1611,8 @@ class ApiModos(unittest.TestCase):
                         patch.object(V, '_llamar', side_effect=responder):
                     r = self.post('prueba')
                 self.assertEqual(r.status_code, 200, r.text)
-                self.assertCountEqual(llamadas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision'])
+                self.assertCountEqual(llamadas, ['prueba_inicio', 'prueba_retiros', 'prueba_decision']
+                                      + ([] if esperados else ['prueba_contenedores']))
                 salida = r.json()
                 if esperados:
                     self.assertEqual(salida['problemas'][0]['objetos'], esperados)
@@ -1741,14 +1665,7 @@ class ApiModos(unittest.TestCase):
                             return self.cliente.post(ruta, files={'file': ('foto.jpg', self.foto, 'image/jpeg')},
                                                      data={'modo': modo, 'contexto': texto})
 
-                        probabilidades = {poda['key']: .9}
-                        if nombres:
-                            probabilidades[actual] = .9
-                        predichas = [{'key': k, 'score': s} for k, s in probabilidades.items()]
                         with (patch.object(self.S, 'CACHE_MAX', 0),
-                              patch.object(self.S, 'clasificar_local', return_value={
-                                  'predichas': predichas, 'probabilidades': predichas, 'gravedad': {}}),
-                              patch.object(V, 'SEGUNDA_MIRADA_VOLUMINOSO', False),
                               patch.object(V, '_pedir_http', side_effect=responder)):
                             directo = enviar('/clasificar/')
                             self.assertEqual(directo.status_code, 200, directo.text)
@@ -1764,7 +1681,7 @@ class ApiModos(unittest.TestCase):
 
                         for resultado in (directo.json(), trabajo['resultado']):
                             self.assertEqual(resultado['version'], '13')
-                            self.assertEqual(resultado['modo_version'], perfil.version)
+                            self.assertEqual(resultado['modo_version'], self.ps['prueba'].version)
                             serializado = json.dumps(resultado)
                             self.assertNotIn(anterior, serializado)
                             self.assertNotIn(municipal, serializado)
@@ -1865,12 +1782,12 @@ class ApiModos(unittest.TestCase):
             (True, 'Av. Del Trabajo 1234', False, 'comunes_principales'),
             (True, 'Av. Del Trabajo 1234', False, 'dos_grupos'),
         ):
-            local = {'predichas': [], 'gravedad': {}, 'escombros_mixtos': 1 if pila else .04,
-                     'probabilidades': [{'key': clave, 'score': 1 if pila else .67},
-                                        {'key': 'recoleccion', 'score': .02 if pila else .66}]}
             etapas = []
 
             def contenido(etapa, mensajes):
+                if etapa == 'prueba_inicio':
+                    indicio = [{'key': clave, 'evidencia': 'Posibles sacos en la vereda.'}]
+                    return json.dumps({'confirmadas': indicio if pila else [], 'dudosas': [] if pila else indicio})
                 if etapa == 'prueba_decision':
                     comunes = ('Bolsas negras y papas sueltas en la vereda.' if pila else
                                'Bolsas negras y botellas plásticas descartadas junto al cantero.')
@@ -1914,7 +1831,6 @@ class ApiModos(unittest.TestCase):
                                      'message': {'content': None if truncada else contenido(etapa, pedido['messages'])}}]}
 
             with (self.subTest(pila=pila, contexto=contexto, corte=corte, grupos=grupos), patch.object(self.S, 'CACHE_MAX', 0),
-                  patch.object(self.S, 'clasificar_local', return_value=local),
                   patch.object(V, '_pedir_http', side_effect=responder)):
                 r = self.cliente.post('/clasificar', files=foto, data={'modo': 'prueba', 'contexto': contexto})
                 self.assertEqual(r.status_code, 200, r.text)
@@ -1943,8 +1859,6 @@ class ApiModos(unittest.TestCase):
 
     def test_prueba_separa_recuento_de_alcance_y_servicio(self):
         clave = 'retiro_escombros'
-        local = {'predichas': [], 'gravedad': {}, 'escombros_mixtos': .99,
-                 'probabilidades': [{'key': clave, 'score': .99}]}
         foto = {'file': ('foto.jpg', self.foto, 'image/jpeg')}
         for primer, segundo, medida, residuos_aparte, publica in (
                 ((5, False), (6, True), (5, False), True, True),
@@ -1962,6 +1876,8 @@ class ApiModos(unittest.TestCase):
                     return json.dumps({'hay_bolsas_cerradas': True, 'cantidad': 5, 'polvo_de_obra': False,
                                        'evidencia': 'Bolsas acostadas y abultadas.',
                                        **{k: v[-1] for k, v in self.S.prueba_completo.ESTADOS_CARGA.items()}})
+                if etapa == 'prueba_inicio':
+                    return json.dumps({'confirmadas': [{'key': clave, 'evidencia': 'Pila de sacos.'}], 'dudosas': []})
                 if etapa != 'prueba_alcance':
                     return '{"confirmadas":[],"dudosas":[]}'
                 self.assertIn('bolsas_visibles', opciones['esquema']['properties'])
@@ -1973,7 +1889,6 @@ class ApiModos(unittest.TestCase):
                                    'bolsas_visibles': numero, 'bolsas_adicionales_posibles': tapadas})
 
             with (self.subTest(primer=primer, segundo=segundo), patch.object(self.S, 'CACHE_MAX', 0),
-                  patch.object(self.S, 'clasificar_local', return_value=local),
                   patch.object(V, '_llamar', side_effect=responder)):
                 r = self.cliente.post('/clasificar', files=foto, data={'modo': 'prueba'})
             self.assertEqual(r.status_code, 200, r.text)
@@ -1996,8 +1911,6 @@ class ApiModos(unittest.TestCase):
 
     def test_prueba_el_alcance_deja_en_duda_el_material_no_corrobado(self):
         clave = 'retiro_escombros'
-        local = {'predichas': [], 'gravedad': {}, 'escombros_mixtos': .99,
-                 'probabilidades': [{'key': clave, 'score': .99}]}
         datos = {'modo': 'prueba', 'contexto': 'Pido retiro de escombros'}
         archivos = {'file': ('foto.jpg', self.foto, 'image/jpeg')}
         for materiales, confirmado in (
@@ -2012,6 +1925,8 @@ class ApiModos(unittest.TestCase):
                     etapa = opciones['etapa']
                     etapas.append(etapa)
                     valor = {'confirmadas': [], 'dudosas': []}
+                    if etapa == 'prueba_inicio':
+                        valor['confirmadas'] = [{'key': clave, 'evidencia': 'Pila de sacos.'}]
                     if etapa == 'prueba_alcance':
                         self.assertIn('dos señales externas distintas', mensajes[0]['content'])
                         self.assertIn('obra_por_presentacion', opciones['esquema']['properties']['material']['enum'])
@@ -2024,7 +1939,6 @@ class ApiModos(unittest.TestCase):
                     return json.dumps(valor)
 
                 with (patch.object(self.S, 'CACHE_MAX', 0),
-                      patch.object(self.S, 'clasificar_local', return_value=local),
                       patch.object(V, '_llamar', side_effect=responder)):
                     r = self.cliente.post('/clasificar', files=archivos, data=datos)
                 self.assertEqual(r.status_code, 200, r.text)
@@ -2052,7 +1966,7 @@ class ApiModos(unittest.TestCase):
             lectura = {'confirmadas': confirmadas, 'dudosas': {}}
             with self.subTest(lectura=lectura), patch.object(P, '_vistas', return_value=[]), \
                     patch.object(P, '_leer', return_value=lectura) as leer:
-                fuentes, _, _ = P.clasificar(Image.new('RGB', (24, 24)), {}, tuple(confirmadas),
+                fuentes, _, _ = P.clasificar(Image.new('RGB', (24, 24)), tuple(confirmadas),
                                              ('decision', 'dirigidos', 'alcance'))
             self.assertEqual(set(fuentes), esperadas)
             self.assertEqual(leer.call_count, 3)
@@ -2072,14 +1986,12 @@ class ApiModos(unittest.TestCase):
             ({}, set()),
         ]
         foto = Image.new('RGB', (24, 24))
-        local = {'probabilidades': [{'key': 'retiro_escombros', 'score': .85}],
-                 'escombros_mixtos': .98}
         with patch.object(P, '_vistas', return_value=[]):
             for confirmadas, esperadas in casos:
                 with self.subTest(confirmadas=confirmadas):
                     lectura = {'confirmadas': confirmadas, 'dudosas': {}}
                     with patch.object(P, '_leer', return_value=lectura) as leer:
-                        fuentes, _, _ = P.clasificar(foto, local, ('obstruccion', 'retiro_escombros'),
+                        fuentes, _, _ = P.clasificar(foto, ('obstruccion', 'retiro_escombros'),
                                                      ('decision', 'dirigidos', 'alcance'))
                     self.assertEqual(set(fuentes), esperadas)
                     self.assertEqual(leer.call_count, 3)
@@ -2094,7 +2006,7 @@ class ApiModos(unittest.TestCase):
             lectura = {'confirmadas': {'manteros': evidencia}, 'dudosas': {}}
             with self.subTest(evidencia=evidencia), patch.object(P, '_vistas', return_value=[]), \
                     patch.object(P, '_leer', return_value=lectura) as leer:
-                fuentes, _, _ = P.clasificar(Image.new('RGB', (24, 24)), {}, ('manteros',),
+                fuentes, _, _ = P.clasificar(Image.new('RGB', (24, 24)), ('manteros',),
                                              ('decision', 'dirigidos', 'alcance'))
                 self.assertEqual(set(fuentes), esperado)
                 self.assertEqual(leer.call_count, 3)
@@ -2362,18 +2274,18 @@ class ApiModos(unittest.TestCase):
     def test_prueba_pide_describir_el_paso_si_hay_indicios_de_obra(self):
         from prueba_completo import _decision
         claves = ('retiro_escombros', 'obstruccion')
-        self.assertIn('nombrá las asas', _decision([], {'retiro_escombros': .85}, claves))
-        self.assertNotIn('nombrá las asas', _decision([], {'retiro_escombros': .05}, claves))
+        self.assertIn('nombrá las asas', _decision([{'confirmadas': {}, 'dudosas': {'retiro_escombros': 'Bolsón'}}], claves))
+        self.assertNotIn('nombrá las asas', _decision([], claves))
 
     def test_prueba_incluye_la_cazuela_vacia_en_los_criterios(self):
         from prueba_completo import _decision, _inicio
         claves = ('plantacion_arbol', 'reparacion_vereda', 'reparacion_cordon')
-        decision = _decision([], {}, claves)
+        decision = _decision([], claves)
         self.assertIn('plantera o cazuela vacía y abierta', decision)
         self.assertIn('un árbol enfermo o dañado no es esta categoría', decision)
         self.assertIn('El borde construido de la cazuela no es una rotura de vereda', decision)
         self.assertIn('una separación con el pavimento detrás del cordón', decision)
-        inicio = _inicio({}, claves)
+        inicio = _inicio(claves)
         self.assertIn('plantacion_arbol: plantera o cazuela vacía y abierta', inicio)
 
     def test_prueba_pasa_las_observaciones_previas_como_datos(self):
@@ -2459,10 +2371,22 @@ class ApiModos(unittest.TestCase):
             self.assertEqual(cache, salida)
         self.assertEqual(len(self.llamadas), 3)
 
-    def test_prueba_rechaza_otros_usos_antes_de_llamar(self):
+    def test_comparacion_usa_los_lectores_sin_gastar_reservas_de_clasificacion(self):
         f = ('foto.jpg', self.foto, 'image/jpeg')
-        self.assertEqual(self.cliente.post('/comparar', files={'file_a': f, 'file_b': f},
-            data={'modo': 'prueba'}).status_code, 422)
+        perfil = perfil_con_reservas()
+        def comparar(a, b):
+            self.assertEqual(V.modelos_activos(), perfil.verificadores)
+            self.assertEqual(V.arbitro_activo(), perfil.verificadores[2])
+            self.assertFalse(M.con_reservas())
+            return {'misma': 'si', 'motivo': 'Misma escena', 'modelos': [], 'fallo': False}
+        with (patch.object(self.S, 'PERFILES', {'prueba': perfil}),
+              patch.object(self.S.comparador, 'comparar', side_effect=comparar) as comparar_mock):
+            for modo in ('prueba', 'alto'):
+                r = self.cliente.post('/comparar', files={'file_a': f, 'file_b': f}, data={'modo': modo})
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(r.json()['modo'], 'prueba')
+                self.assertEqual(r.json()['misma'], 'si')
+            comparar_mock.assert_called_once()
         self.assertEqual(self.llamadas, [])
 
     def test_prueba_conserva_el_pedido_de_ocupacion_y_distingue_otra_foto(self):
@@ -2542,24 +2466,25 @@ class ApiModos(unittest.TestCase):
         r = self.cliente.post('/clasificar', files=[('file', ('foto.jpg', self.foto)),
             ('modo', (None, 'alto')), ('modo', (None, 'bajo'))])
         self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json()['modo'], 'bajo')
+        self.assertEqual(r.json()['modo'], 'prueba')
         r = self.cliente.post('/clasificar', files=[('file', ('foto.jpg', self.foto)), ('modo', ('modo.txt', b'alto'))])
         self.assertEqual(r.status_code, 422)
 
     def test_no_disponible_incluso_sin_verificar(self):
-        ps = dict(self.ps);ps['alto'] = replace(ps['alto'], motivo='configuracion_invalida')
+        ps = dict(self.ps);ps['prueba'] = replace(ps['prueba'], motivo='configuracion_invalida')
         with patch.object(self.S, 'PERFILES', ps):
             self.assertEqual(self.post(None, '/clasificar?verificar=0').status_code, 503)
             self.assertEqual(self.post(None, '/trabajos?verificar=0').status_code, 503)
             salud = self.cliente.get('/salud')
             self.assertEqual(salud.headers['cache-control'], 'no-store')
-            self.assertFalse(next(x for x in salud.json()['modos_analisis'] if x['modo'] == 'alto')['disponible'])
+            self.assertFalse(next(x for x in salud.json()['modos_analisis'] if x['modo'] == 'prueba')['disponible'])
         self.assertEqual(self.llamadas, [])
 
     def test_sin_verificacion_conserva_modo(self):
         for modo in self.ps:
             d = self.post(modo, '/clasificar?verificar=0').json()
-            self.assertEqual(d['modo'], modo)
+            self.assertEqual(d['modo'], 'prueba')
+            self.assertNotIn('modelo_local', d)
             self.assertEqual(d['analisis_estado'], 'sin_verificacion')
             self.assertEqual(d['tokens_api'], 0)
         self.assertEqual(self.llamadas, [])
@@ -2569,7 +2494,7 @@ class ApiModos(unittest.TestCase):
             a = self.post('bajo').json()
             self.assertEqual(a['analisis_estado'], 'parcial')
             self.assertFalse(self.S._cache)
-            self.assertEqual(a['modo'], 'bajo')
+            self.assertEqual(a['modo'], 'prueba')
 
     def test_respuesta_interrumpida_no_vota_ni_reenvia_en_ningun_modo(self):
         def http(req, *_):
@@ -2581,7 +2506,7 @@ class ApiModos(unittest.TestCase):
                                  'message': {'content': None, 'reasoning': contenido}}]}
         with patch.object(V, '_pedir_http', side_effect=http):
             # Sin ninguna primera pasada válida tampoco se paga la pregunta de encuadre (#114).
-            for modo, cantidad in [('bajo', 1), ('medio', 2), ('alto', 4)]:
+            for modo, cantidad in [('bajo', 3), ('medio', 3), ('alto', 3), (None, 3)]:
                 with self.subTest(modo=modo):
                     self.llamadas.clear()
                     r = self.post(modo)
@@ -2745,9 +2670,7 @@ class ApiModos(unittest.TestCase):
             self.assertEqual(d['conclusion']['estado'], 'sin_indicios')
             self.assertFalse(d['conclusion']['requiere_revision'])
         # Un Completo o Equilibrado sin árbitro configurado tampoco publica preliminar.
-        with patch.multiple(V, ARBITRO='', ARBITRO_VE_FOTO=False, ARBITRO_CONFIRMA=False):
-            sin_arbitro = M.cargar(V, {'CONTENEDORES_ESPECIALISTA': True}, {
-                'VERIFICADORES_BAJO': 't/a', 'VERIFICADORES_MEDIO': 't/a,t/b', 'VERIFICADORES_ALTO': 't/a,t/b,t/c'})
+        sin_arbitro = {k: replace(p, arbitro='') for k, p in self.ps.items()}
         for modo in ('medio', 'alto'):
             self.assertFalse(sin_arbitro[modo].arbitro)
             with self.subTest(modo=modo, arbitro=''), M.usar(sin_arbitro[modo]), patch.object(self.S, 'PERFILES', sin_arbitro):

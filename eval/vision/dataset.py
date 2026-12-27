@@ -238,3 +238,14 @@ def prepare(reviews_root, september_root, green_photo, out):
         result = apply_reviews(result, json.loads(corrections.read_text()))
     write_json(out / 'cases.json', result)
     return result
+
+
+def read_multilabel_tags(database):
+    """Use every assigned tag, never the single primary label as an absence."""
+    import sqlite3
+    from contextlib import closing
+    tags = {}
+    with closing(sqlite3.connect(Path(database).resolve().as_uri() + '?mode=ro', uri=True)) as con:
+        for photo, category in con.execute('SELECT file, label_type FROM photo_tags'):
+            tags.setdefault(photo, set()).add(category)
+    return tags

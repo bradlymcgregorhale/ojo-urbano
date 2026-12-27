@@ -935,67 +935,22 @@ class PipelineTest(unittest.TestCase):
                       "No es basura sino escombros."]:
             self.assertFalse(V._niega_escombros(texto), texto)
 
-    def procesar(self, revision, foto_valida=None, texto=False, fusion=False,
-                 obra=False, obra_aceptada=False, reco_local=0,
-                 revision_material=None, poda=False, adjudicado=False, veri_extra=None,
-                 score_mixto=.99):
+    def procesar(self, revision, foto_valida=None, texto=False, obra=False, obra_aceptada=False):
         import servidor as S
-        buf = io.BytesIO()
-        Image.new("RGB", (64, 64)).save(buf, format="JPEG")
-        r = salida([categoria(fusion if isinstance(fusion, str) else "recoleccion") if fusion else categoria()])
-        veri = dict(r["detalle"]["verificacion"], confirmadas=r["problemas"], en_duda=[],
-                    categorias_contexto=[], descripcion="una escena", foto_valida=foto_valida,
-                    por_contexto=[categoria(fuentes=["contexto_vecinal"])] if texto else [])
+        r = salida()
+        r["foto_valida"] = foto_valida
+        if texto:
+            r["problemas"] = [categoria(fuentes=["contexto_vecinal"])]
         if obra:
             entrada = {"codigo": P.CODIGO_OBRA_SERVICIOS, "nombre": "Restos de obra en vereda",
                        "fuentes": 1, "de": 3, "gravedad": 2}
-            veri["categorias_contexto"] = [entrada]
+            r["categorias_contexto"] = [entrada]
             if texto:
-                veri["por_contexto"] = [dict(entrada, fuentes=["contexto_vecinal"])]
-        if poda:
-            veri["confirmadas"].append(categoria("retiro_poda"))
-        if adjudicado:
-            veri["adjudicadas_dirigidas"] = [P.KEY]
-        if veri_extra:
-            veri.update(copy.deepcopy(veri_extra))
-        local = {"probabilidades": [{"key": P.KEY, "score": 1}, {"key": "recoleccion", "score": reco_local}],
-                 "predichas": [], "top5": [], "gravedad": {"value": 2},
-                 "revision_material": revision_material, "escombros_mixtos": score_mixto}
-        def verificar(*args):
-            V._costo_sumar({"cost": .01})
-            return veri
-
-        def revisar(*args):
-            V._costo_sumar({"cost": .003})
-            return revision
-
-        with patch.object(V, "disponible", return_value=True), patch.object(V, "verificar", side_effect=verificar), \
-                patch.object(V, "validar_alcance_escombros", side_effect=revisar) as guardia, \
-                patch.object(V, "validar_contexto_obra_servicios", return_value={"aceptado": obra_aceptada, "fallo": False}), \
-                patch.object(S, "clasificar_local", return_value=local), patch.object(S, "_hay_cuota", return_value=True), \
-                patch.object(S, "FUSION_ESCOMBROS", True):
-            result = S.procesar(buf.getvalue(), "son escombros", "1")
-        guardia.assert_called_once()
+                r["problemas"].append(dict(entrada, fuentes=["contexto_vecinal"]))
+        result = P.aplicar(r, revision, S.CATEGORIAS)
+        if P.requiere_obra_servicios(result):
+            result = P.aplicar_obra_servicios(result, {"aceptado": obra_aceptada, "fallo": False})
         return result, S._publica(result)
-
-    def test_confirmar_saco_de_cemento_no_confirma_basura_independiente(self):
-        for objeto, evidencia, conserva in [
-                ("un saco de cemento", "Dos bolsas cerradas", False),
-                ("una bolsa de basura común", "Dos bolsas cerradas", True),
-                ("un saco de cemento", "Dos bolsas y cartón en el piso", True)]:
-            with self.subTest(objeto=objeto, evidencia=evidencia):
-                veri = {"confirmadas": [categoria("recoleccion", ["m1", "m3"]), categoria()],
-                        "verificadores": [
-                            {"modelo": "m1", "categorias": [{"key": P.KEY}]},
-                            {"modelo": "m2", "categorias": [{"key": P.KEY}]},
-                            {"modelo": "m3", "categorias": [
-                                {"key": "recoleccion", "evidencia": evidencia}]}],
-                        "repreguntas": [{"key": "recoleccion", "respuestas": [
-                            {"modelo": "m1", "veredicto": "presente", "que_es": objeto}]}]}
-                _, pub = self.procesar(alcance(), reco_local=.99, veri_extra=veri)
-                keys = {c["key"] for c in pub["problemas"]}
-                self.assertIn(P.KEY, keys)
-                self.assertEqual("recoleccion" in keys, conserva)
 
     def test_carton_mixto_necesita_dos_lecturas_y_descarte_en_piso(self):
         a = {"modelo": "m1", "veredicto": "identificado",
@@ -1012,49 +967,9 @@ class PipelineTest(unittest.TestCase):
                        {"veredicto": "no_identificable"}, {"ubicacion": ""}]:
             self.assertFalse(V._carton_mixto_corroborado([a, dict(b, **cambio)], False), cambio)
 
-    def test_pila_mixta_exige_pesos_revisados_y_respeta_vetos(self):
-        casos = [
-            ({}, True),
-            ({"revision_material": None}, False),
-            ({"revision_material": "otra-revision"}, False),
-            ({"score_mixto": None}, False),
-            ({"score_mixto": .94}, False),
-            ({"reco_local": .64}, False),
-            ({"poda": True}, False),
-            ({"adjudicado": True}, False),
-        ]
-        for cambios, esperado in casos:
-            with self.subTest(cambios=cambios):
-                opciones = dict(fusion=True, reco_local=.99,
-                                revision_material="escombros-preservacion-20260906")
-                opciones.update(cambios)
-                _, pub = self.procesar(alcance(material_visible_confirmado=True), **opciones)
-                keys = {c["key"] for c in pub["problemas"]}
-                self.assertEqual(P.KEY in keys, esperado)
-                self.assertIn("recoleccion", keys)
-
-    def test_pila_mixta_no_evade_exclusion_de_espacio_privado(self):
-        _, pub = self.procesar(alcance(estado="excluido"), fusion=True,
-                               reco_local=.99, revision_material="escombros-preservacion-20260906")
-        self.assertNotIn(P.KEY, {c["key"] for c in pub["problemas"]})
-
-    def test_fusion_local_no_restaurara_privados(self):
-        _, pub = self.procesar(alcance(estado="excluido"), fusion=True)
-        self.assertEqual(pub["problemas"], [])
-        self.assertFalse(pub["hay_reclamo"])
-
     def test_fallback_textual_no_restaurara_privados(self):
         _, pub = self.procesar(alcance(estado="excluido"), foto_valida=False, texto=True)
         self.assertEqual(pub["problemas"], [])
-
-    def test_fusion_desde_muebles_no_evita_exclusion(self):
-        _, pub = self.procesar(alcance(estado="excluido"), fusion="retiro_muebles")
-        self.assertEqual(pub["problemas"], [])
-
-    def test_costo_incluye_revision_final(self):
-        r, pub = self.procesar(alcance())
-        self.assertEqual(r["costo_api"], .013)
-        self.assertEqual(pub["costo_api"], .013)
 
     def test_fallback_contextual_apto_tiene_una_fuente(self):
         _, pub = self.procesar(alcance(contexto_resuelve=True, afirmacion_explicita=True),

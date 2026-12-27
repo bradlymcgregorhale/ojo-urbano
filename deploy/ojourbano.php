@@ -155,7 +155,7 @@ if ( 'POST' === $_SERVER['REQUEST_METHOD'] ) {
 				|| isset( $_FILES['modo'] ) ) ) {
 			http_response_code( 422 );
 			header( 'Content-Type: application/json; charset=utf-8' );
-			echo '{"detail":"modo debe ser un único valor: bajo, medio o alto."}';
+			echo '{"detail":"modo debe ser un único valor."}';
 			exit;
 		}
 

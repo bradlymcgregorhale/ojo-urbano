@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""Fase 1 del eval: captura de evidencia CONGELADA, una sola vez por foto.
-
-Guarda, por foto: la prediccion del modelo local y los veredictos crudos de
-los dos verificadores. El cambio que se evalua (CONSENSO_VLM_SOLO) vive
-AGUAS ABAJO de esto, en la logica de consenso, asi que congelando esta capa
-el diff entre los dos brazos queda 100% atribuible al cambio y no al ruido
-de los modelos. El arbitro NO se llama aca: su prompt cambia entre brazos,
-que es justamente el cambio, y se se ejecuta en la fase de replay.
-"""
+"""Captura resultados de Completo (prueba) en el directorio privado de evaluación."""
 import os
 import sys
 from pathlib import Path
@@ -33,7 +25,7 @@ DB = os.environ.get("SOLICITUDES_DB", "")
 DB = f"file:{DB}?mode=ro" if DB else ""
 FOTOS = REPO / "eval" / "fotos_cache"   # único lugar, y está gitignoreado
 FOTOS.mkdir(exist_ok=True)
-SALIDA = DATOS / "evidencia_congelada.jsonl"
+SALIDA = REPO / "eval" / "vision" / "private" / "captura-prueba.jsonl"
 
 # 8 de las 10 categorias solo-VLM tienen concepto propio en la ciudad.
 # trapitos: no existe (es X-only + 911 por diseno). residuos_establecimiento:
@@ -138,11 +130,9 @@ def main():
     print(f"total a capturar: {len(trabajo)}")
 
     import servidor
-    import verificador
-    from PIL import Image
-    CATS = servidor.CATEGORIAS
-    if not verificador.disponible():
-        sys.exit("!! falta OPENROUTER_API_KEY: no se puede capturar la evidencia VLM")
+    if not servidor.salud()["verificacion"]:
+        sys.exit("Configurá OPENROUTER_API_KEY y VERIFICADORES_PRUEBA.")
+    SALIDA.parent.mkdir(parents=True, exist_ok=True)
 
     t0 = time.time()
     with SALIDA.open("a") as sal:
@@ -152,26 +142,19 @@ def main():
                 print(f"  [{n}/{len(trabajo)}] {ident} SIN FOTO")
                 continue
             try:
-                img = Image.open(ruta).convert("RGB")
+                resultado = servidor._publica(servidor.procesar(ruta.read_bytes(), "", "1"))
             except Exception as e:
-                print(f"  [{n}/{len(trabajo)}] {ident} ilegible: {e}")
+                print(f"  [{n}/{len(trabajo)}] {ident} sin resultado: {type(e).__name__}")
                 continue
-            local = servidor.clasificar_local(img)
-            data_url = verificador._imagen_data_url(img)
-            import concurrent.futures as cf
-            with cf.ThreadPoolExecutor(2) as pool:
-                veredictos = list(pool.map(
-                    lambda m: verificador._verificar_uno(m, data_url, CATS, ""),
-                    verificador.VERIFICADORES))
             sal.write(json.dumps({
                 "ident": ident, "concepto": concepto, "cohorte": cohorte,
                 "clave_esperada": clave,
-                "local": local, "veredictos": veredictos,
+                "resultado": resultado,
             }, ensure_ascii=False) + "\n")
             sal.flush()
-            ok = sum(1 for v in veredictos if v.get("ok"))
+            estado = resultado["analisis_estado"]
             transcurrido = time.time() - t0
-            print(f"  [{n}/{len(trabajo)}] {ident} {cohorte[:3]} vlm_ok={ok}/2 "
+            print(f"  [{n}/{len(trabajo)}] {ident} {cohorte[:3]} estado={estado} "
                   f"({transcurrido/n:.1f}s/foto, faltan "
                   f"{(len(trabajo)-n)*transcurrido/n/60:.0f} min)")
     print(f"listo en {(time.time()-t0)/60:.1f} min -> {SALIDA}")

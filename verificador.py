@@ -1,38 +1,8 @@
-"""Verificación cruzada de clasificaciones con modelos de visión vía OpenRouter.
+"""Transporte, consumo y validación de las respuestas de visión.
 
-El modelo local propone categorías; varios modelos de visión (por defecto tres)
-miran la foto de forma independiente. Una categoría queda confirmada cuando la
-reportan al menos 2 fuentes, contando el modelo local como una.
-Las categorías con una sola fuente van a un árbitro de texto (por defecto
-DeepSeek), que lee los veredictos de todos los verificadores y las
-probabilidades del modelo local. Por defecto NO las confirma: quedan en
-"posibles", con el veredicto del árbitro y su motivo.
-
-Cada verificador devuelve además una descripción breve de la foto dentro de su
-misma respuesta (sin llamadas extra). La descripción final consolidada la
-redacta el árbitro cuando ya tiene que intervenir por una disputa; si no hay
-disputa, se elige localmente la descripción del verificador que más coincide
-con las categorías finales.
-
-Llamadas por foto: una por verificador (tres por defecto). Ninguna de las
-extra es fija, y son tres:
-  1. el arbitraje, cuando queda una categoría en disputa;
-  2. el encaminamiento del reclamo por texto, cuando la foto no corresponde
-     a lo que el vecino contó;
-  3. una descripción de repuesto, cuando TODAS las disponibles contradicen un
-     subtipo ya resuelto (húmedos lateral/bilateral, tapa vereda/calle).
-Las tres van al árbitro, y con ARBITRO_VE_FOTO las que miran la escena
-llevan la foto adjunta: cuesta más, pero pedirle a un modelo que juzgue algo
-que no ve no tiene sentido.
-
-Config por variables de entorno (ver .env.example):
-    OPENROUTER_API_KEY   requerida para verificar; sin ella la API responde
-                         solo con el modelo local.
-    VERIFICADORES        lista separada por comas de modelos de visión.
-    ARBITRO              modelo de texto para desempates ("" lo desactiva).
-    OPENROUTER_PROVEEDORES_EXCLUIDOS  proveedores que OpenRouter no debe usar
-                         (lista separada por comas; vacío no restringe).
-    VERIFICADOR_TIMEOUT  segundos por llamada (default 120).
+La API clasifica con prueba_completo y los lectores de VERIFICADORES_PRUEBA.
+El consenso anterior sigue disponible para reproducir evaluaciones históricas
+con predicciones ya guardadas. No se entrena ni se carga un clasificador.
 """
 import base64
 import concurrent.futures

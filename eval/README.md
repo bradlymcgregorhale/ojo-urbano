@@ -2,6 +2,8 @@
 
 Las pruebas de fotos con los prompts actuales de OpenRouter, etiquetas humanas y control de gasto están en [vision/README.md](vision/README.md). Incluyen una selección habitual, casos difíciles y reutilización de peticiones idénticas.
 
+Las capturas nuevas de `harness/` usan Completo (prueba) y se guardan en `eval/vision/private/`. Las secciones siguientes describen el material histórico de agosto. Las predicciones locales de esos archivos sirven para reconstruir las mediciones de entonces.
+
 Los números que aparecen en los comentarios de `verificador.py` y en los
 mensajes de commit salen de acá. Están versionados para que se puedan
 auditar y rehacer, no para que haya que creerlos.

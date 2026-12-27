@@ -1,11 +1,9 @@
 -c constraints-security.txt
-# Inferencia local (los embeddings se descargan en la primera ejecución)
-sentence-transformers>=3.0.0
-transformers>=4.47.0
+# La separación de vehículos en /vehiculo/lote utiliza Mask R-CNN.
 torch>=2.2.0
 torchvision>=0.17.0
-scikit-learn>=1.4.0
-joblib>=1.3.0
+numpy>=1.26.0
+opencv-python-headless>=4.9.0
 pillow>=10.1.0
 fastapi>=0.110.0
 uvicorn>=0.29.0

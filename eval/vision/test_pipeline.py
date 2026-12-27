@@ -28,37 +28,21 @@ class PipelineTests(unittest.TestCase):
         self.case = {'id': 'test', 'aliases': ['test'], 'tags': [], 'status': 'reviewed',
                      'photo': photo.name, 'sha256': R.D.digest(photo.read_bytes()),
                      'expected': {'recoleccion': True}, 'context': ''}
-        self.identity = {'weights': 'tested-weights', 'functions': 'tested-functions'}
-        R.D.write_json(P.local_path(self.root, self.case, self.identity), {
-            'identity': self.identity, 'photo_sha256': self.case['sha256'],
-            'prediction': {'predichas': [], 'probabilidades': []}})
         self.public = {'problemas': [], 'elementos_detectados': [], 'categorias_contexto': [],
                        'hay_problema': False, 'hay_reclamo': False, 'descripcion': ''}
         self.internal = {'en_duda': ['retiro_escombros'],
                          'detalle': {'verificacion': {'activa': True, 'en_duda': []}}}
         self.server = types.SimpleNamespace(
-            CATEGORIAS={}, clasificar_local=lambda img: None, _corroborar_reciclables=lambda img: False,
+            CATEGORIAS={},
             _hay_cuota=lambda: True,
             PERFILES={'prueba': types.SimpleNamespace(version='version-prueba')}, _pool=None,
             procesar=lambda *a: self.internal, _publica=lambda r: self.public,
             _cacheable=lambda r: not r['en_duda'])
 
-    def test_missing_local_snapshot_is_incomplete_not_a_placeholder_prediction(self):
-        P.local_path(self.root, self.case, self.identity).unlink()
-        transport = R.Transport(self.root / 'cache')
-        row = P.evaluate(self.case, self.root, self.identity, self.server, transport, True)
-        self.assertEqual(row['status'], 'uncached')
-        self.assertEqual(transport.meter.calls, 0)
-
-    def test_changed_local_weights_cannot_reuse_snapshot(self):
-        with self.assertRaises(R.NotAvailable):
-            P.read_local(self.root, self.case, dict(self.identity, weights='new-weights'))
-        path = P.local_path(self.root, self.case, self.identity)
-        record = json.loads(path.read_text())
-        record['photo_sha256'] = 'another-photo'
-        R.D.write_json(path, record)
-        with self.assertRaises(R.NotAvailable):
-            P.read_local(self.root, self.case, self.identity)
+    def test_rechaza_el_comando_local_retirado_antes_de_cargar(self):
+        with patch.object(P, 'load_server') as cargar, redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            P.main(['local', '--private', str(self.root)])
+        cargar.assert_not_called()
 
     def test_replay_prueba_scores_only_exact_archived_http_requests(self):
         self.server.app = FastAPI()
@@ -85,7 +69,7 @@ class PipelineTests(unittest.TestCase):
 
         huella = R.fingerprint({'endpoint': url, 'body': cuerpo | {'contexto': ''}})
         archivadas = {huella: {'usage': {'cost': .003}}}
-        row = P.evaluate_prueba(self.case, self.root, self.identity, self.server, archivadas)
+        row = P.evaluate_prueba(self.case, self.root, self.server, archivadas)
         self.assertEqual((row['status'], row['modo_version'], row['cost_usd']), ('pass', 'version-prueba', 0))
         self.assertEqual(self.server.RATE_LIMITE, 60)
         self.assertNotIn(self.server.API_TOKEN, json.dumps(row))
@@ -93,13 +77,13 @@ class PipelineTests(unittest.TestCase):
 
         for referencia in ({}, {'recoleccion': None}):
             caso = self.case | {'expected': referencia}
-            sin_puntuar = P.evaluate_prueba(caso, self.root, self.identity, self.server, archivadas)
+            sin_puntuar = P.evaluate_prueba(caso, self.root, self.server, archivadas)
             self.assertEqual(sin_puntuar['status'], 'sin_puntuar')
             self.assertEqual(sin_puntuar['prediction'], resultado)
             self.assertEqual(R.summarize([row, sin_puntuar])['scored_model_cases'], 1)
             self.assertEqual(R.compare({'rows': [sin_puntuar]}, {'rows': [sin_puntuar]})['comparable'], 0)
         distinto = dict(self.case, context='Otro pedido')
-        row = P.evaluate_prueba(distinto, self.root, self.identity, self.server, archivadas)
+        row = P.evaluate_prueba(distinto, self.root, self.server, archivadas)
         self.assertEqual((row['status'], row['requests'][0]['source']), ('uncached', 'missing'))
         self.assertNotEqual(row['requests'][0]['request_hash'], huella)
         self.assertNotIn('predicted', row)
@@ -139,17 +123,17 @@ class PipelineTests(unittest.TestCase):
                              consumo_api={'pedido': pedido_final})
             return {'estado': 'listo', 'resultado': resultado}
 
-        row = P.evaluate_prueba(self.case, self.root, self.identity, self.server, archivadas, ruta='trabajos')
+        row = P.evaluate_prueba(self.case, self.root, self.server, archivadas, ruta='trabajos')
         self.assertEqual((row['status'], row['ruta_prueba'], row['cost_usd']), ('pass', 'trabajos', 0))
         self.assertEqual(consultas, ['enviado', 'enviado'])
         self.assertEqual(row['prediction']['consumo_api']['pedido'], pedido_final)
 
-        row = P.evaluate_prueba(self.case, self.root, self.identity, self.server, {}, ruta='trabajos')
+        row = P.evaluate_prueba(self.case, self.root, self.server, {}, ruta='trabajos')
         self.assertEqual((row['status'], row['requests'][0]['source']), ('uncached', 'missing'))
         self.assertEqual(row['requests'][0]['request_hash'], huella)
 
         pedido_final = 'otro-pedido'
-        row = P.evaluate_prueba(self.case, self.root, self.identity, self.server, archivadas, ruta='trabajos')
+        row = P.evaluate_prueba(self.case, self.root, self.server, archivadas, ruta='trabajos')
         self.assertEqual(row['status'], 'error')
         self.assertIn('no conserva el pedido de consumo', row['error'])
         self.assertNotIn('predicted', row)
@@ -172,7 +156,7 @@ class PipelineTests(unittest.TestCase):
             }
 
         def evaluar(referencia, bolsas, estado='completo'):
-            return P.evaluate_prueba(referencia, self.root, self.identity, self.server,
+            return P.evaluate_prueba(referencia, self.root, self.server,
                                      {huella: {'bolsas': bolsas, 'estado': estado}})
 
         original = evaluar(caso, 5)
@@ -220,7 +204,7 @@ class PipelineTests(unittest.TestCase):
             }
 
         def evaluar(referencia, principal):
-            return P.evaluate_prueba(referencia, self.root, self.identity, self.server,
+            return P.evaluate_prueba(referencia, self.root, self.server,
                                      {huella: {'principal': principal}})
 
         cordon = {'estado': 'seleccionado', 'criterio': 'escena', 'key': 'reparacion_cordon'}
@@ -286,7 +270,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIn('segundo: La referencia debe tener etiquetas true, false o null', stderr.getvalue())
         cargar.assert_not_called()
 
-    def test_medicion_verifica_las_fotos_y_predicciones_antes_de_cargar_el_servidor(self):
+    def test_medicion_verifica_las_fotos_sin_predicciones_locales(self):
         foto = self.root / 'segunda.jpg'
         P.Image.new('RGB', (40, 40), 'red').save(foto)
         original = foto.read_bytes()
@@ -296,28 +280,21 @@ class PipelineTests(unittest.TestCase):
         salida = self.root / 'lote.json'
         argumentos = ['run', '--private', str(self.root), '--ids', self.case['id'], 'segundo',
                       '--modo', 'prueba', '--live', '--budget', '0.02', '--out', str(salida)]
-        prediccion = P.local_path(self.root, segundo, self.identity)
-        casos = [
-            (b'foto alterada', None, 'Photo SHA-256 mismatch.'),
-            (original, None, 'Missing current local prediction.'),
-            (original, [], 'La predicción local no contiene un resultado válido.'),
-        ]
-        for datos, resultado, mensaje in casos:
-            with self.subTest(mensaje=mensaje):
-                foto.write_bytes(datos)
-                if resultado is not None:
-                    R.D.write_json(prediccion, {'identity': self.identity, 'photo_sha256': segundo['sha256'],
-                                                 'prediction': resultado})
-                with (patch.object(R, 'load_env'), patch.object(P.importlib, 'reload'),
-                      patch.object(R.V, 'api_key', return_value='simulada'),
-                      patch.object(P, 'local_identity', return_value=self.identity),
-                      patch.object(P, 'load_server') as cargar, redirect_stderr(io.StringIO()) as stderr,
-                      self.assertRaises(SystemExit) as error):
-                    P.main(argumentos)
-                self.assertEqual(error.exception.code, 2)
-                self.assertIn(f'segundo: {mensaje}', stderr.getvalue())
-                cargar.assert_not_called()
-                self.assertFalse(salida.with_suffix('.consumo.json').exists())
+        foto.write_bytes(b'foto alterada')
+        with (patch.object(R, 'load_env'), patch.object(P.importlib, 'reload'),
+              patch.object(R.V, 'api_key', return_value='simulada'),
+              patch.object(P, 'load_server', side_effect=RuntimeError('servidor alcanzado')) as cargar,
+              redirect_stderr(io.StringIO()) as stderr):
+            with self.assertRaises(SystemExit) as error:
+                P.main(argumentos)
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn('segundo: Photo SHA-256 mismatch.', stderr.getvalue())
+            cargar.assert_not_called()
+            foto.write_bytes(original)
+            with self.assertRaisesRegex(RuntimeError, 'servidor alcanzado'):
+                P.main(argumentos)
+            cargar.assert_called_once()
+        self.assertFalse(salida.with_suffix('.consumo.json').exists())
 
     def test_medicion_rechaza_los_mismos_bytes_con_otro_id_antes_de_enviar(self):
         segundo = self.case | {'id': 'segundo', 'aliases': ['segundo'], 'photo': 'segunda.jpg'}
@@ -379,7 +356,7 @@ class PipelineTests(unittest.TestCase):
             }
 
         def evaluar(respaldo):
-            return P.evaluate_prueba(caso, self.root, self.identity, self.server, {huella: {'respaldo': respaldo}})
+            return P.evaluate_prueba(caso, self.root, self.server, {huella: {'respaldo': respaldo}})
 
         original, cambiado, pendiente = map(evaluar, ('neutral', 'compatible', None))
         self.assertEqual([r['status'] for r in (original, cambiado, pendiente)], ['pass', 'fail', 'error'])
@@ -419,7 +396,7 @@ class PipelineTests(unittest.TestCase):
 
         with patch.object(P, '_esperar_trabajo_prueba', side_effect=vencer), \
                 patch.object(R.V, '_pedir_http', side_effect=AssertionError('transporte externo')) as original:
-            row = P.evaluate_prueba(self.case, self.root, self.identity, self.server, archivadas, ruta='trabajos')
+            row = P.evaluate_prueba(self.case, self.root, self.server, archivadas, ruta='trabajos')
             original.assert_not_called()
         self.assertEqual(row['status'], 'error')
         self.assertEqual([r['source'] for r in row['requests']], ['archivo'])
@@ -460,7 +437,7 @@ class PipelineTests(unittest.TestCase):
             return {'id': 'gen-sintetica', 'usage': {'cost': .003}}
 
         with patch.object(R.V, '_pedir_http', side_effect=proveedor):
-            row = medicion.medir(self.case, self.root, self.identity, self.server)
+            row = medicion.medir(self.case, self.root, self.server)
         consumo = row['consumo_facturado']
         self.assertEqual(row['status'], 'error')
         self.assertEqual(consumo['costo_conocido_usd'], '0.003')
@@ -500,7 +477,7 @@ class PipelineTests(unittest.TestCase):
             return {'detail': 'Se perdió el trabajo'}
 
         with patch.object(R.V, '_pedir_http', return_value={'id': 'gen-sintetica', 'usage': {'cost': .002}}):
-            row = medicion.medir(self.case, self.root, self.identity, self.server)
+            row = medicion.medir(self.case, self.root, self.server)
         self.assertEqual(row['status'], 'error')
         self.assertEqual(json.loads(medicion.manifiesto.read_text())['casos'][0]['respuestas'], [aceptado])
         self.assertEqual(row['consumo_facturado']['pedidos'][0]['pedido'], 'pedido-aceptado')
@@ -508,7 +485,7 @@ class PipelineTests(unittest.TestCase):
         self.assertFalse(medicion.admite_foto())
 
     def test_deliberate_uncertainty_is_scored_as_missing_not_a_transport_error(self):
-        row = P.evaluate(self.case, self.root, self.identity, self.server,
+        row = P.evaluate(self.case, self.root, self.server,
                          R.Transport(self.root / 'cache'), True)
         self.assertEqual(row['status'], 'fail')
         self.assertEqual(row['missing'], ['recoleccion'])
@@ -524,7 +501,7 @@ class PipelineTests(unittest.TestCase):
             R.V._map_modelos(['model'], parse)
             return self.internal
         self.server.procesar = process
-        row = P.evaluate(self.case, self.root, self.identity, self.server, transport, True)
+        row = P.evaluate(self.case, self.root, self.server, transport, True)
         self.assertEqual(row['status'], 'error')
         self.assertEqual(transport.meter.calls, 1)
         self.assertEqual(float(transport.meter.spent), .001)
@@ -553,7 +530,7 @@ class PipelineTests(unittest.TestCase):
                 self.fail('Una caché rechazada no debe provocar un envío.')
             journal = self.root / f'pipeline-{live}.jsonl'
             transport = R.Transport(self.root / 'cache', live=live, opener=no_enviar, journal=journal)
-            row = P.evaluate(self.case, self.root, self.identity, self.server, transport, True)
+            row = P.evaluate(self.case, self.root, self.server, transport, True)
             self.assertEqual(row['status'], 'cache_rejected')
             self.assertEqual(row['response']['source'], 'cache_rejected')
             self.assertIn(str(path), row['error'])
@@ -580,7 +557,7 @@ class PipelineTests(unittest.TestCase):
         self.server.procesar = no_procesar
         journal = self.root / 'prevalidacion.jsonl'
         transport = R.Transport(self.root / 'cache', live=True, journal=journal)
-        row = P.evaluate(self.case, self.root, self.identity, self.server, transport)
+        row = P.evaluate(self.case, self.root, self.server, transport)
         self.assertEqual(row['status'], 'cache_rejected')
         self.assertIn(str(path), row['error'])
         self.assertEqual(row['requests'][0]['source'], 'cache_rejected')

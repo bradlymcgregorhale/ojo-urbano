@@ -19,7 +19,6 @@ import urllib.error
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-import modos_analisis as modos
 import patentes
 import separador_vehiculos as separador
 import vehiculo
@@ -32,7 +31,6 @@ AREA_MINIMA = 0.006     # parte de la foto desde la que un vehículo lleva marca
 CHAPA_CERCA = 0.20      # chapa que ocupa esta parte del ancho: es un primer plano
 INFRACCIONES = tuple(i for i in vehiculo.INFRACCIONES if i != "ninguna_visible")
 CONTENEDOR = ("pegado", "menos_de_un_metro", "un_metro_o_mas", "no_se_ve")
-LECTORES = modos.leer_modelos("LECTORES_LOTE") or None
 _ERRORES = (urllib.error.URLError, ValueError, KeyError, TypeError, json.JSONDecodeError, OSError)
 _COLORES = ("#ff2d2d", "#00c853", "#2979ff", "#ffd600", "#d500f9", "#00e5ff")
 _FUENTES = ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -323,7 +321,7 @@ def analizar(imgs, contexto="", modelos=None):
         separadas, chapas = V._map_con_contexto(pool, lambda fn: fn(), (
             lambda: separador.separar(imgs), lambda: [patentes.leer_chapas(img) for img in imgs]))
     marcas = marcar(imgs, separadas, chapas)
-    modelos = list(modelos or LECTORES or V.modelos_activos()[:2])
+    modelos = list(modelos or V.modelos_activos()[:2])
     vistas = [_vista_marcada(img, [m for m in marcas if m["foto"] == i]) for i, img in enumerate(imgs)]
     lecturas = []
     if any(m["marca"] for m in marcas):
