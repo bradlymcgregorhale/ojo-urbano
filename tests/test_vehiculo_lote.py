@@ -123,6 +123,37 @@ class Atribucion(unittest.TestCase):
         self.assertEqual([(v["patente"], v["marcas"], len(v["fotos"])) for v in r["vehiculos"]],
                          [("A111AAA", ["1A"], 1), (None, ["1B"], 1)])
 
+    def test_conflicto_de_una_letra_se_conserva_solo_para_revision(self):
+        grande = dict(_chapa((150, 500, 337, 560)), lecturas={"a": "ABC123", "b": "ADC123"})
+        chica = _chapa((220, 500, 285, 535))
+        lectura = {"vehiculos": [dict(_grupo("1A", "2A", "3A"), patente="ABC123")]}
+        salida = _analizar([lectura, lectura], SEPARADAS[:3], [[grande], [chica], []])
+        vehiculo, = salida["vehiculos"]
+        self.assertIsNone(vehiculo["patente"])
+        primera, segunda, tercera = vehiculo["fotos"]
+        self.assertEqual(primera["lecturas_pendientes"], ["ABC123", "ADC123"])
+        self.assertEqual(segunda["lecturas_pendientes"], [])
+        self.assertEqual(tercera["lecturas_pendientes"], [])
+        self.assertTrue(all(not f["chapa_visible"] and not f["recorte_chapa"] for f in vehiculo["fotos"]))
+
+    def test_no_se_mezclan_las_alternativas_de_dos_vehiculos(self):
+        a = dict(_chapa((150, 500, 330, 560)), lecturas={"a": "A111AAA", "b": "A112AAA"})
+        b = dict(_chapa((520, 500, 700, 560)), lecturas={"a": "A222BBB", "b": None})
+        lectura = {"vehiculos": [_grupo("1A"), _grupo("1B")]}
+        salida = _analizar([lectura, lectura], SEPARADAS[:1], [[a, b]])
+        self.assertEqual({v["marcas"][0]: v["fotos"][0]["lecturas_pendientes"]
+                          for v in salida["vehiculos"]},
+                         {"1A": ["A111AAA", "A112AAA"], "1B": ["A222BBB"]})
+        self.assertTrue(all(v["patente"] is None for v in salida["vehiculos"]))
+
+    def test_dos_chapas_del_mismo_recorte_no_son_alternativas(self):
+        a = dict(_chapa((150, 500, 330, 560)), lecturas={"a": "A111AAA"})
+        b = dict(_chapa((150, 600, 330, 660)), lecturas={"b": "A222BBB"})
+        lectura = {"vehiculos": [_grupo("1A")]}
+        vehiculo, = _analizar([lectura, lectura], SEPARADAS[:1], [[a, b]])["vehiculos"]
+        self.assertIsNone(vehiculo["patente"])
+        self.assertEqual(vehiculo["fotos"][0]["lecturas_pendientes"], [])
+
     def test_los_lectores_del_lote_corroboran_una_chapa_dudosa(self):
         def probar(*leidas):
             dudosa = dict(_chapa((200, 600, 600, 900)), lecturas={"ocr_local": None, "a": "A222BBB"})

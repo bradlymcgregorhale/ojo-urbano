@@ -275,6 +275,15 @@ def aislar(img, propias, ajenas, chapas):
     return Image.composite(borrosa, img, tapar), True
 
 
+def _lecturas_pendientes(propias):
+    """Sólo las alternativas de una chapa atribuible a este vehículo en esta foto."""
+    aptas = [c for m in propias for c in m["chapas"] if c["ancho_px"] >= patentes.ANCHO_MINIMO]
+    if len(aptas) != 1 or aptas[0]["legible"]:
+        return []
+    return sorted({p for valor in aptas[0].get("lecturas", {}).values()
+                   if (p := V._patente_normalizada(valor))})
+
+
 def recorte_chapa(img, marcas, patente):
     """La chapa con contexto alrededor, para cuando sólo hay una foto."""
     chapa = max((c for m in marcas for c in m["chapas"] if c["patente"] == patente),
@@ -339,6 +348,8 @@ def analizar(imgs, contexto="", modelos=None):
             salida.append({"foto": i, "imagen": codificar(foto), "desenfocada": tapada,
                            "chapa_visible": bool(v["patente"]) and any(c["patente"] == v["patente"] for m in propias for c in m["chapas"]),
                            "recorte_chapa": codificar(recorte) if recorte else None})
+            if not v["patente"]:
+                salida[-1]["lecturas_pendientes"] = _lecturas_pendientes(propias)
         v["fotos"] = salida
         v["marcas"] = sorted(v["marcas"])
     return {"vehiculos": vehiculos, "lecturas": len(lecturas),
