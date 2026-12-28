@@ -9,6 +9,7 @@ reparacion_contenedor: rotura, deformación o pieza suelta visibles; dejá en du
 contenedor_humedos_lateral: cuerpo negro con postes o apoyos laterales de izado visibles; verificá el recipiente individual.
 contenedor_humedos_bilateral: contenedor de húmedos con diseño gris de carga bilateral y herrajes visibles; no supongas un segundo recipiente.
 contenedor_secos: verde de reciclables. De noche mirá el pigmento de los paneles altos y la boca angosta para reciclables. Los postes laterales también aparecen en los verdes. Una banda reflectante sola no identifica el tipo.
+reparacion_cesto: papelera pública chica de plástico, de las que cuelgan de un poste, rota, caída o separada de su soporte. El cuerpo suelto cuenta aunque esté parado en la vereda lejos de cualquier poste: reconocelo por las estrías verticales y la muesca trasera donde calza el soporte. No es un contenedor. Excluí los tachos y baldes propios de un comercio o de una casa, que no tienen esa muesca.
 reparacion_vereda: rotura física de baldosas o pavimento peatonal, sin confundir grietas de la calzada.
 plantacion_arbol: plantera o cazuela vacía y abierta en la vereda, sin árbol, donde debería haber uno; un árbol enfermo o dañado no es esta categoría.
 vehiculo_mal_estacionado: para afirmar que está sobre la vereda, ubicá el cordón y describí una rueda apoyada del lado peatonal. Estar junto al árbol, en el borde o en una franja sin baldosas no alcanza. Evaluá aparte otras infracciones visibles como cordón amarillo, ciclovía o rampa bloqueada. Excluí vehículos con ocupantes visibles.
