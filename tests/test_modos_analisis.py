@@ -1971,6 +1971,81 @@ class ApiModos(unittest.TestCase):
             self.assertEqual(set(fuentes), esperadas)
             self.assertEqual(leer.call_count, 3)
 
+    def test_prueba_no_duplica_carton_ni_un_auto_al_borde_de_la_vereda(self):
+        muebles, auto, obstaculo = 'retiro_muebles', 'vehiculo_mal_estacionado', 'obstruccion'
+        casos = [
+            ('Pieza blanca gruesa y curva junto a la cazuela.', 'panel blanco curvo',
+             'Auto gris con ruedas sobre el borde de la vereda.', 'El auto reduce el paso peatonal.'),
+            ('Pieza grande curvada, amarilla y roja, sobre cartones.', 'pieza curva amarilla y roja',
+             'Automóvil estacionado parcialmente sobre la vereda, junto al árbol.',
+             'El automóvil ocupa parte del paso peatonal.'),
+            ('Pieza curva con pestañas rígidas junto al cantero.', 'pieza curva',
+             'Auto junto al árbol, con ruedas sobre la franja sin baldosas.',
+             'Bolsas y cajas estrechan el paso entre árbol y contenedor.'),
+            ('Lámina arqueada de color rojo sobre cajas.', 'lámina curva',
+             'Auto parcialmente sobre la vereda, junto al árbol.',
+             'Pilas de cartones encintados invaden el paso.'),
+        ]
+        for pieza, objeto, ruedas, paso in casos:
+            with self.subTest(pieza=pieza):
+                def leer(modelo, mensajes, *, etapa, **opciones):
+                    valores = {'recoleccion': 'Cartones y bolsas junto al árbol.', muebles: pieza,
+                               auto: ruedas, obstaculo: paso}
+                    datos = {'confirmadas': [{'key': k, 'evidencia': e} for k, e in valores.items()
+                                              if etapa != 'prueba_retiros' or k in ('recoleccion', muebles)],
+                             'dudosas': [], 'objetos': [objeto], 'objeto_cant': 1,
+                             'pedidos': [{'key': k, 'respaldo': 'compatible'} for k in valores]}
+                    if etapa == 'prueba_decision':
+                        for pista in ('lado peatonal', 'barrera colocada', 'pieza curva'):
+                            self.assertIn(pista, mensajes[0]['content'])
+                    return json.dumps(datos)
+
+                with (patch.object(self.S, 'CACHE_MAX', 0), patch.object(V, '_llamar', side_effect=leer) as llamadas,
+                      patch.object(V, '_leer_patente') as chapa):
+                    respuesta = self.cliente.post('/clasificar/', files={'file': ('foto.jpg', self.foto, 'image/jpeg')},
+                        data={'modo': 'prueba', 'contexto': 'Retirar los cartones y muebles. Auto y obstrucción.'})
+                self.assertEqual(respuesta.status_code, 200, respuesta.text)
+                salida = respuesta.json()
+                self.assertEqual(llamadas.call_count, 3)
+                chapa.assert_not_called()
+                self.assertEqual([p['key'] for p in salida['problemas']], ['recoleccion'])
+                self.assertEqual(salida['solicitudes_sugeridas']['servicios'], ['recoleccion'])
+                self.assertEqual(set(salida['en_duda']), {auto, muebles})
+                self.assertEqual({c['key']: c['respaldo_visual'] for c in salida['categorias_contexto']},
+                                 {'recoleccion': 'compatible', muebles: 'neutral', auto: 'neutral', obstaculo: 'neutral'})
+                self.assertEqual([h['key'] for m in salida['modelos'] for h in m['categorias']], ['recoleccion'])
+
+    def test_prueba_conserva_las_piezas_identificables_y_los_hallazgos_independientes(self):
+        import prueba_completo as P
+        muebles, auto, obstaculo = 'retiro_muebles', 'vehiculo_mal_estacionado', 'obstruccion'
+        casos = [
+            ('Dos piezas blancas curvas de canto grueso.', ['piezas curvas'], 2,
+             'Auto negro atravesado sobre la vereda.', 'Pilas de cestos desvían el paso.'),
+            ('Panel curvo de vidrio agrietado.', ['panel curvo'], 1,
+             'Auto estacionado junto al cordón amarillo al borde de la vereda.', 'Cartel entre bolsas desvía el paso.'),
+            ('Marco de madera y lámina curva.', ['marco', 'lámina curva'], 2,
+             'Automóvil parcialmente sobre la vereda, rueda apoyada sobre las baldosas.',
+             'Valla junto al auto corta el paso.'),
+            ('Panel curvo de acrílico con base.', ['panel curvo'], 1,
+             'Auto al borde de la vereda con una rueda en la acera.',
+             'Pila de cajones sujetos con cinta que impide el paso.'),
+            ('Panel curvo con perforaciones de montaje.', ['panel blanco curvo'], 1,
+             'Auto al borde de la vereda contra el cordón pintado de amarillo.',
+             'Pizarra con precios entre cajas desvía al peatón.'),
+            ('Tapa de telgopor con borde curvo.', ['tapa de telgopor'], 1,
+             'Motocicleta sobre la vereda junto al árbol.', 'Puntales de madera bloquean la vereda.'),
+        ]
+        for pieza, objetos, cantidad, ruedas, paso in casos:
+            with self.subTest(pieza=pieza):
+                hallazgos = {muebles: pieza, auto: ruedas, obstaculo: paso}
+                lectura = {'confirmadas': hallazgos.copy(), 'dudosas': {}, 'objetos': objetos, 'objeto_cant': cantidad}
+                with patch.object(P, '_leer', return_value=lectura):
+                    fuentes, dudas, lector = P.clasificar(Image.new('RGB', (24, 24)), tuple(hallazgos),
+                                                          ('decision', 'dirigidos', 'alcance'))
+                self.assertEqual(set(fuentes), set(hallazgos))
+                self.assertFalse(dudas)
+                self.assertEqual((lector['objetos'], lector['objeto_cant']), (objetos, cantidad))
+
     def test_prueba_conserva_obstruccion_de_bolsones_de_izado(self):
         import prueba_completo as P
         casos = [

@@ -1,5 +1,5 @@
 retiro_escombros: pila de cascote o bolsas con señales físicas de obra que se corroboren; el estampado o el color solo no prueba el contenido.
-retiro_muebles: voluminosos descartados, incluidas tapas de telgopor, placas rígidas y piezas urbanas sueltas. Distinguí los paneles enteros de las tapas de caja. Una franja que asoma de la boca de un bolsón no demuestra que haya un objeto voluminoso. Excluí elementos todavía fijos o en uso.
+retiro_muebles: voluminosos descartados, incluidas tapas de telgopor, placas rígidas y piezas urbanas sueltas. Distinguí los paneles enteros de las tapas de caja. Una lámina doblada o un fragmento curvo sin volumen propio no alcanza. Una franja que asoma de la boca de un bolsón no demuestra que haya un objeto voluminoso. Excluí elementos todavía fijos o en uso.
 retiro_poda: vegetación cortada y descartada o una rama grande desprendida en el suelo, no brotes vivos ni unas pocas hojas caídas.
 recoleccion: residuos domésticos descartados que justifican su propio retiro; no dupliques la misma pila ni cuentes unos papeles dispersos.
 barrido: acumulación notable de suciedad liviana; unas pocas hojas o papeles dispersos no alcanzan.
@@ -11,5 +11,6 @@ contenedor_humedos_bilateral: contenedor de húmedos con diseño gris de carga b
 contenedor_secos: verde de reciclables. De noche mirá el pigmento de los paneles altos y la boca angosta para reciclables. Los postes laterales también aparecen en los verdes. Una banda reflectante sola no identifica el tipo.
 reparacion_vereda: rotura física de baldosas o pavimento peatonal, sin confundir grietas de la calzada.
 plantacion_arbol: plantera o cazuela vacía y abierta en la vereda, sin árbol, donde debería haber uno; un árbol enfermo o dañado no es esta categoría.
-obstruccion: obstáculo que impide o desvía el paso; no dupliques la categoría de retiro por un objeto que deja paso suficiente.
+vehiculo_mal_estacionado: para afirmar que está sobre la vereda, ubicá el cordón y describí una rueda apoyada del lado peatonal. Estar junto al árbol, en el borde o en una franja sin baldosas no alcanza. Evaluá aparte otras infracciones visibles como cordón amarillo, ciclovía o rampa bloqueada. Excluí vehículos con ocupantes visibles.
+obstruccion: identificá una barrera colocada que impide o desvía el paso, como una valla o un cartel. Un vehículo, un contenedor municipal o los objetos y residuos tirados para retirar no son barreras. Un bolsón con asas de izado sí cuenta si estrecha el paso.
 situacion_calle: persona acostada o instalada en la vía pública sobre cartones, colchón o frazadas, o con sus pertenencias armadas para quedarse; confirmala con esa evidencia. Alguien sentado un rato, esperando o de paso no alcanza. Los cartones, mantas, envoltorios y bolsas que esa persona usa o tiene alrededor mientras está ahí son parte de la misma escena y no justifican recoleccion ni retiro_muebles.

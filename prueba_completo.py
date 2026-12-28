@@ -622,6 +622,10 @@ def _indicios(lecturas):
 def _decision(lecturas, claves):
     opciones = _indicios(lecturas)
     hay_obra = 'retiro_escombros' in opciones
+    hay_poda = 'retiro_poda' in opciones
+    hallazgos = [r[estado] for r in lecturas for estado in ESTADOS_LECTURA]
+    comunes = [V._norm_texto(h['recoleccion']) for h in hallazgos if 'recoleccion' in h]
+    voluminosos = [V._norm_texto(h['retiro_muebles']) for h in hallazgos if 'retiro_muebles' in h]
     for grupo in ('contenedores', 'retiros'):
         if opciones.intersection(GRUPOS[grupo]):
             opciones.update(GRUPOS[grupo])
@@ -634,6 +638,26 @@ def _decision(lecturas, claves):
         + TEXTOS['decision'] + '\nClaves pertinentes\n' + ', '.join(sorted(opciones))
         + '\nSi ves otro problema, podés usar la clave más probable de estas otras categorías: '
         + ', '.join(sorted(set(claves) - opciones)))
+    if any(_CURVA.search(e) for e in voluminosos):
+        texto += ('\nEn una pieza curva, indicá qué la identifica y le da volumen propio. Una lámina '
+                  'arqueada, el borde de un fragmento o sus pestañas no bastan. El cartón impreso '
+                  'doblado en capas es recoleccion. Conservá paneles de canto macizo con encastres.')
+    if any(re.search(r'\b(?:cajas?|carton(?:es)?)\b', e) for e in comunes):
+        if not any(voluminosos):
+            texto += ('\nEntre las cajas buscá cajones de listones de madera y paneles rígidos acanalados '
+                      'para retiro_muebles. Una lámina fina bajo una bolsa no prueba que haya una placa.')
+        elif any(re.search(r'\b(?:bolson(?:es)?|sacos?)\b', e) for e in comunes + voluminosos):
+            texto += ('\nVerificá el piso por fuera del saco. Si hay cartón descartado aparte, aunque '
+                      'sea una tira que toca la base, confirmá recoleccion. Seguí los pliegues de la '
+                      'tapa de caja que puede asomar por la boca. No asumas material de obra.')
+    transito = ('vehiculo_mal_estacionado', 'obstruccion')
+    if opciones.intersection(transito):
+        for clave in transito:
+            if clave in claves:
+                texto += f'\n{clave}: {CRITERIOS[clave]}'
+    if hay_poda and 'obstruccion' in opciones:
+        texto += ('\nDistinguí ramas de cestos o cajones apilados. Si estos últimos forman por sí '
+                  'solos una barrera que desvía el paso, confirmá obstruccion además de la poda aparte.')
     if 'manteros' in opciones:
         texto += ('\nSi confirmás un puesto de venta, sumá obstruccion sólo si identificás una barrera '
                   'independiente colocada a propósito y describís cómo bloquea o desvía el paso. '
@@ -701,6 +725,76 @@ _RESIDUOS = r'separad[ao]s?|aparte|cart[oó]n|cartones|cajas?|envoltorios?|comid
 _RESIDUOS_COMUNES_APARTE = re.compile(rf'\b(?:{_RESIDUOS}|papeles?|botellas?)\b')
 _OTRO_GRUPO = re.compile(
     rf'\b(?:{_RESIDUOS}|otro grupo|otra pila|otras bolsas|residuos dom[eé]sticos visibles)\b')
+
+
+_CURVA = re.compile(r'\b(?:curv(?:ad)?[ao]|arquead[ao])s?\b')
+
+
+def _curva_sin_identificar(final):
+    """Un perfil curvo aislado no identifica por sí solo un voluminoso."""
+    objetos = final.get('objetos', [])
+    if (final.get('objeto_cant') or 0) > 1 or len(objetos) > 1:
+        return False
+    evidencia = V._norm_texto(final['confirmadas'].get('retiro_muebles', ''))
+    objeto = V._norm_texto(objetos[0]) if objetos else ''
+    descripcion = f'{evidencia} {objeto}'
+    if not _CURVA.search(descripcion):
+        return False
+    if not re.match(r'(?:(?:un|una) )?(?:pieza|fragmento|panel|placa|lamina|objeto)\b', objeto or evidencia):
+        return False
+    return not re.search(
+        r'\b(?:vidrio|cristal|metal(?:ic[ao])?|hierro|aluminio|chapa|madera|melamina|telgopor|'
+        r'espuma|acrilico|hormigon|cemento|ceramica|'
+        r'perforaciones|orificios|encastres|montaje|(?:espesor|canto) (?:continuo|macizo))\b', descripcion)
+
+
+def _apoyo_incierto(evidencia):
+    """La perspectiva puede superponer un auto alineado con el cordón y la vereda."""
+    texto = V._norm_texto(evidencia)
+    if not (re.search(r'\b(?:auto(?:movil)?|coche|camion(?:eta)?|furgon(?:eta)?|vehiculo)\b', texto)
+            and re.search(r'\b(?:vereda|acera|franja sin baldosas)\b', texto)
+            and re.search(r'\b(?:parcialmente|borde|franja sin baldosas|junto al arbol)\b', texto)):
+        return False
+    return not re.search(
+        r'\b(?:cordon (?:pintado (?:de )?)?amarillo|ciclovia|bicisenda|rampa|garaje|ochava|senda peatonal|'
+        r'doble fila|parada de colectivo|sumidero|(?:prohibido|no) estacionar|atravesad[oa]|lado peatonal|'
+        r'(?:dentro|adentro) del cordon|pasado el cordon|'
+        r'(?:rueda|neumatico)s? .*?(?:sobre|en) (?:la |las )?(?:vereda|acera|baldosas))\b', texto)
+
+
+def _obstruccion_sin_barrera(evidencia):
+    texto = V._norm_texto(evidencia)
+    if re.search(r'\b(?:vallas?|cartel(?:es)?|conos?|caballetes?|pizarras?|puntales?|'
+                 r'cajones de apoyo|barrera colocada|anclad\w+|pilas? de cestos|'
+                 r'(?:cestos|cajones) (?:apilados y )?(?:encintados|sujetos con cinta))\b', texto):
+        return False
+    izado = re.search(r'\b(?:con asas? de izado|big[- ]bags?|'
+                      r'bolson(?:es)?(?: grandes?)? (?:con asas?|de (?:obra|izado)))\b', texto)
+    paso = re.search(r'\b(?:paso|circulacion|senda|sendero|bloque\w*|interrump\w*|desvi\w*)\b', texto)
+    if izado and paso:
+        return False
+    return re.search(r'\b(?:vehiculos?|autos?|automovil(?:es)?|coches?|camion(?:es|etas?)?|motos?|motocicletas?|'
+                     r'bolsas?|sacos?|pilas?|tubos?|bolson(?:es)?|cajas?|carton(?:es)?|basura|residuos)\b', texto) is not None
+
+
+def _revisar_evidencia(final):
+    confirmadas, dudas = final['confirmadas'], final['dudosas']
+    pedidos = final.get('pedidos', {})
+
+    def retirar(clave, duda=None):
+        del confirmadas[clave]
+        if duda:
+            dudas[clave] = duda
+        if pedidos.get(clave) == 'compatible':
+            pedidos[clave] = 'neutral'
+
+    if 'retiro_muebles' in confirmadas and _curva_sin_identificar(final):
+        retirar('retiro_muebles', 'El perfil curvo no permite identificar un objeto voluminoso.')
+    estacionado = 'vehiculo_mal_estacionado'
+    if estacionado in confirmadas and _apoyo_incierto(confirmadas[estacionado]):
+        retirar(estacionado, 'No se distingue una rueda apoyada del lado peatonal del cordón.')
+    if 'obstruccion' in confirmadas and _obstruccion_sin_barrera(confirmadas['obstruccion']):
+        retirar('obstruccion')
 
 
 def _excluir_indicios_insuficientes(fuentes, confirmadas, dudas, pedidos, retiros, solo_opacas=None):
@@ -967,6 +1061,7 @@ def clasificar(img, categorias, modelos, *, contexto=''):
     final = _leer(sol, texto_decision, entrada, 'decision', claves, contexto=contexto)
     if final is None:
         return {}, {}, None
+    _revisar_evidencia(final)
     confirmadas, dudas = final['confirmadas'], final['dudosas']
     pedidos = final.get('pedidos', {})
     votos_bolson = tuple(lectura.get('solo_residuos_del_bolson') for lectura in (retiros, final))
@@ -1105,17 +1200,6 @@ def clasificar(img, categorias, modelos, *, contexto=''):
                 conteos_alcance = tuple(_leer_recuento(r) for r in alcances)
                 if None not in conteos_alcance:
                     recuento = _recuento(*conteos_alcance)
-    evidencia = confirmadas.get('obstruccion', '').casefold()
-    # Conservá el hallazgo cuando la evidencia habla del paso, no sólo de la vereda.
-    izado = re.search(
-        r'\b(?:con asas? de izado|big[- ]bags?|'
-        r'bols[oó]n(?:es)?(?: grandes?)? (?:con asas?|de (?:obra|izado)))\b', evidencia)
-    paso = re.search(r'\b(?:paso|circulaci[oó]n|senda|sendero|bloque\w*|interrump\w*|desvi\w*)\b',
-                     evidencia)
-    if (not (izado and paso)
-            and any(k in evidencia for k in ('sacos', 'bolsas', 'pila', 'tubos', 'bolson', 'bolsón'))
-            and not any(k in evidencia for k in ('barrera', 'valla', 'cartel', 'anclad', 'colocad'))):
-        fuentes.pop('obstruccion', None)
     votos_opacas = (retiros.get('solo_bolsas_opacas'), final.get('solo_bolsas_opacas'))
     _excluir_indicios_insuficientes(fuentes, confirmadas, dudas, pedidos, retiros,
                                     solo_opacas=True in votos_opacas and False not in votos_opacas)
