@@ -2260,6 +2260,33 @@ class ApiModos(unittest.TestCase):
                     self.assertTrue(salida['solicitudes_sugeridas']['requiere_confirmacion'])
                     self.assertTrue(salida['conclusion']['requiere_revision'])
 
+    def test_prueba_distingue_exhibicion_de_descarga_y_soportes(self):
+        import prueba_completo as prueba
+        for texto in (prueba.TEXTOS['decision'], prueba.CRITERIOS['ocupacion_comercial']):
+            self.assertIn('colgado por fuera de la fachada', texto)
+            self.assertIn('en la vidriera, en el vano o el escalón de la entrada', texto)
+            self.assertIn('carro de', texto)
+
+    def test_prueba_conserva_la_mercaderia_en_descarga_como_obstruccion(self):
+        import prueba_completo as prueba
+        conserva = (
+            'Cajas cerradas y carro de carga estrechan el paso junto al frente.',
+            'Cajones y carros junto al camión ocupan parte de la calzada.',
+            'Caja cerrada sobre pallet estrecha el paso peatonal y obliga a rodearla.',
+            'Cajas de mercadería en descarga desvían el paso.',
+        )
+        descarta = (
+            'Bolsas y cajas estrechan el paso entre árbol y contenedor.',
+            'Carro con cartones y bolsas estrecha el paso.',
+            'Cajas de cartón descartadas junto a un pallet ocupan la vereda.',
+            'Un camión estacionado estrecha el paso.',
+            'Cajas cerradas junto a la pared.',
+            'Cajones apilados con basura ocupan el paso.',
+        )
+        for evidencia in conserva + descarta:
+            with self.subTest(evidencia=evidencia):
+                self.assertIs(prueba._obstruccion_sin_barrera(evidencia), evidencia in descarta)
+
     def test_prueba_pide_evidencia_separada_para_sumar_obstruccion_a_ocupacion(self):
         foto = ('foto.jpg', self.foto, 'image/jpeg')
         datos = {'modo': 'prueba', 'contexto': 'Ocupación de la vereda por local comercial'}
