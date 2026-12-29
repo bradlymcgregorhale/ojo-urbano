@@ -773,6 +773,13 @@ def _obstruccion_sin_barrera(evidencia):
     paso = re.search(r'\b(?:paso|circulacion|senda|sendero|bloque\w*|interrump\w*|desvi\w*)\b', texto)
     if izado and paso:
         return False
+    # La mercadería en descarga ocupa el paso sin ser residuo ni un vehículo estacionado.
+    descarga = re.search(r'\b(?:mercaderia|(?:en|de) descarga|carros?|carritos?|carretillas?|zorras?|'
+                         r'pallets?|pales?|cajones)\b', texto)
+    ocupa = paso or re.search(r'\b(?:estrech\w*|ocupan?|invad\w*)\b', texto)
+    descarte = re.search(r'\b(?:bolsas?|sacos?|bolson(?:es)?|carton(?:es)?|basura|residuos|descartad[oa]s?)\b', texto)
+    if descarga and ocupa and not descarte:
+        return False
     return re.search(r'\b(?:vehiculos?|autos?|automovil(?:es)?|coches?|camion(?:es|etas?)?|motos?|motocicletas?|'
                      r'bolsas?|sacos?|pilas?|tubos?|bolson(?:es)?|cajas?|carton(?:es)?|basura|residuos)\b', texto) is not None
 
