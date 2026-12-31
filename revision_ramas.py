@@ -4,7 +4,9 @@ import re
 from prompts import cargar_prompt
 
 RETIRO = 'retiro_poda'
-ALTERNATIVAS = {'problemas_arbolado': '176008', 'obstruccion': '118020'}
+# Código de la Ciudad de cada alternativa. La de arbolado no tiene: la Ciudad retiró
+# "Problemas con intervenciones de arbolado" en diciembre de 2026.
+ALTERNATIVAS = {'problemas_arbolado': None, 'obstruccion': '118020'}
 CAMPOS = ('rama_desprendida', *ALTERNATIVAS)
 ESTADOS = ('si', 'no', 'indeterminado')
 CAIDA = re.compile(r'\b(?:[aá]rbol(?:es)?|ramas?)\s+(?:ca[ií]d[oa]s?|quebrad[oa]s?|desprendid[oa]s?)\b', re.I)
@@ -39,9 +41,9 @@ def aplicar(salida, lectura, contexto=''):
     if not lectura_valida(lectura) or lectura['rama_desprendida'] != 'si':
         return salida
     descartadas = [k for k in ALTERNATIVAS if lectura[k] == 'no']
-    codigos = {ALTERNATIVAS[k] for k in descartadas}
+    codigos = {ALTERNATIVAS[k] for k in descartadas if ALTERNATIVAS[k]}
     # El texto puede pedir una extracción distinta de la rama vista en la foto.
-    if '176008' in codigos and CAIDA.search(contexto) and not EXTRACCION.search(contexto):
+    if 'problemas_arbolado' in descartadas and CAIDA.search(contexto) and not EXTRACCION.search(contexto):
         codigos.add('176011')
     evidencia = ' '.join(lectura['evidencia'].split())[:240]
     problemas = [p for p in salida['problemas'] if p['key'] not in descartadas]
