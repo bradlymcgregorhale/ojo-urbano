@@ -58,6 +58,7 @@ Aplicación y herramientas:
 python servidor.py
 python examples/ejemplo.py foto.jpg
 python tools/generar_tool.py /ruta/al/lote
+python3 tools/actualizar_prestaciones.py --ver   # catálogo de la Ciudad: muestra altas, bajas y cambios; sin --ver escribe prestaciones.json
 python tools/servidor_revision.py /ruta/al/lote 8772
 ```
 
@@ -106,6 +107,7 @@ Cada archivo versionado tiene una ubicación y función en el árbol siguiente. 
 - `eval/vision/test_pipeline.py`
 - `eval/vision/test_runner.py`
 - `evaluacion_foto.py`
+- `tools/actualizar_prestaciones.py`
 - `tools/generar_tool.py`
 - `modos_analisis.py`
 - `observaciones_higiene.py`

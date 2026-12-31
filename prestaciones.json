@@ -24,7 +24,7 @@
   "mensajes": [
    "Aquí podés presentar solicitudes de información pública al Poder Ejecutivo de la Ciudad Autónoma de Buenos Aires, en los términos de la Ley 104.",
    "Al recibir la solicitud, se analizará si está correctamente formulada. Dentro de 2 días hábiles, la Dirección General Acceso a la Información y Gobierno Abierto te enviará un mail con los pasos a seguir.",
-   "Te pedimos tener en cuenta los siguientes puntos, al momento de realizar tu solicitud: 1. Redactá la consulta de modo claro y preciso, indicando el marco temporal y el objeto de la solicitud. Por favor tené en cuenta que tu solicitud tiene carácter público. Por eso, evitá agregar datos personales tuyos o de otras personas, y/o incluir lenguaje ofensivo o expresiones agraviantes al redactarla. Para facilitar la comprensión de tu solicitud y garantizar la seguridad informática, por favor no incluyas enlaces externos. Solo se aceptarán aquellos que correspondan a sitios webs oficiales del Gobierno de la Ciudad de Buenos Aires . Si deseás compartir información de otra fuente, podés adjuntar una imagen o captura de pantalla. 2. No se tramitan por esta vía: denuncias, recursos, reclamos, requerimientos de toma de vista y obtención de copia de expedientes, oficios judiciales y administrativos, solicitudes de información pública que correspondan al Poder Legislativo y al Poder Judicial, solicitudes provenientes del Poder Legislativo, trámites previstos en la Ley de Datos Personales (Ley 1845), solicitudes de información ambiental (enmarcados en la Ley 303), o cualquier otro trámite previsto en leyes específicas. 3. Te recordamos que los sujetos obligados podrán exceptuarse de proveer la información solicitada cuando se configure alguna de las excepciones del artículo 6 de la Ley 104.",
+   "Te pedimos tener en cuenta los siguientes puntos, al momento de realizar tu solicitud: 1. Redactá la consulta de modo claro y preciso, indicando el marco temporal y el objeto de la solicitud. Por favor tené en cuenta que tu solicitud tiene carácter público. Por eso, evitá agregar datos personales tuyos o de otras personas, y/o incluir lenguaje ofensivo o expresiones agraviantes al redactarla. Para facilitar la comprensión de tu solicitud y garantizar la seguridad informática, por favor no incluyas enlaces externos. Solo se aceptarán aquellos que correspondan a sitios webs oficiales del Gobierno de la Ciudad de Buenos Aires. Si deseás compartir información de otra fuente, podés adjuntar una imagen o captura de pantalla. 2. No se tramitan por esta vía: denuncias, recursos, reclamos, requerimientos de toma de vista y obtención de copia de expedientes, oficios judiciales y administrativos, solicitudes de información pública que correspondan al Poder Legislativo y al Poder Judicial, solicitudes provenientes del Poder Legislativo, trámites previstos en la Ley de Datos Personales (Ley 1845), solicitudes de información ambiental (enmarcados en la Ley 303), o cualquier otro trámite previsto en leyes específicas. 3. Te recordamos que los sujetos obligados podrán exceptuarse de proveer la información solicitada cuando se configure alguna de las excepciones del artículo 6 de la Ley 104.",
    "Ante cualquier duda sobre el procedimiento, podés escribir a dgaiga@buenosaires.gob.ar"
   ],
   "foto_obligatoria": false,
@@ -47,12 +47,13 @@
  },
  {
   "codigo": "096005",
-  "concepto": "Acopio de recuperadores urbanos en espacio público",
+  "concepto": "Parada formal de recuperadores urbanos con incumplimientos",
   "rubro": "HIGIENE",
   "categoria_madre": "Limpieza y Reciclado",
   "palabras_clave": "asentamiento|recuperadores|cartonero|espacio|publico",
   "mensajes": [
-   "Acá podés reportar un punto de acopio de recuperadores urbanos que obstaculiza el paso o no cumple con condiciones básicas de higiene."
+   "Una parada formal de recuperadores urbanos es un espacio de trabajo destinado al acopio y clasificación de materiales reciclables, utilizado por un grupo de recuperadores urbanos formalmente incorporados al sistema del Gobierno de la Ciudad de Buenos Aires.",
+   "Acá podés denunciar una parada formal si no se cumplen con estos requisitos: • Credencial identificatoria • Uniforme oficial • Hasta 5 bolsones juntos • Zona de acopio limpia y sin residuos desparramados"
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": true,
@@ -198,19 +199,6 @@
   "mensajes": [
    "Aquí podés reportar un buzón eléctrico en la vía pública que se encuentre abandonado o en mal estado.",
    "Te pedimos que nos adjuntes una foto para poder tener más detalle de tu pedido."
-  ],
-  "foto_obligatoria": true,
-  "tiene_cuestionario": true,
-  "no_requiere_direccion": false
- },
- {
-  "codigo": "161005",
-  "concepto": "Camión recuperador que interrumpe el tránsito",
-  "rubro": "HIGIENE",
-  "categoria_madre": "Limpieza y Reciclado",
-  "palabras_clave": "cambion|basureros|camiones|recolectores|transito|interrumpcion|obstruccion|paso|obtaculiza",
-  "mensajes": [
-   "Acá podés reportar camiones de recuperadores que interrumpen u obstaculizan el tránsito."
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": true,
@@ -556,7 +544,7 @@
   "palabras_clave": "expediente|ayuda|proceso|obras|catastro|código|de|edificación|plan|urbano|ambiental|ley|caratulación|trámites|a|distancia|documentación|obligatoria|necesaria|reglamentos|técnicos",
   "mensajes": [
    "Acá podés consultar la normativa que regula las tramitaciones de la Secretaría de Desarrollo Urbano.",
-   "Para más información, ingresa en buenosaires.gob.ar/jefaturadegabinete/desarrollo-urbano/normativa/registrosinterpretacionycatastro/normativa"
+   "Para más información, ingresa en https://buenosaires.gob.ar/gcaba_historico/jefaturadegabinete/desarrollo-urbano/normativa"
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -573,7 +561,7 @@
    "También podés realizar consultas sobre el curso de educación vial obligatorio por haber llegado a 0 puntos y sobre el curso de realización voluntaria por el recupero de 4 puntos.",
    "No se tramitan por este medio reconsideraciones de exámenes desaprobados.",
    "Para más información, ingresá en buenosaires.gob.ar/licenciadeconducir/educacion-vial-y-prevencion-de-siniestros-de-transito",
-   "Podés conocer la normativa que lo regula haciendo Click acá ."
+   "Podés conocer la normativa que lo regula haciendo Click acá."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -721,8 +709,8 @@
   "palabras_clave": "plagas|avispas|insectos|ratas|arbolado|saneamiento|publico|vereda",
   "mensajes": [
    "Acá podés pedir la desratización, desinsectación y desinfección de la vía pública.",
-   "Si te referís a un terreno o casa abandonada con falta de higiene o plagas, ingresá tu solicitud desde la opción de “Higienización, desratización, saneamiento de terreno baldío o casa abandonada” .",
-   "Si tu pedido corresponde a un establecimiento educativo estatal, ingresá en “Desinfección/Desinsectación/Desratización en establecimiento educativo estatal” .",
+   "Si te referís a un terreno o casa abandonada con falta de higiene o plagas, ingresá tu solicitud desde la opción de “Higienización, desratización, saneamiento de terreno baldío o casa abandonada”.",
+   "Si tu pedido corresponde a un establecimiento educativo estatal, ingresá en “Desinfección/Desinsectación/Desratización en establecimiento educativo estatal”.",
    "El tiempo de eliminación de cada plaga es diferente según la especie y depende de factores externos como el clima.",
    "Te pedimos que al momento de cargar tu solicitud, nos detalles la numeración exacta donde necesites que se realice el control de plagas.",
    "Recordá que este servicio está disponible solo para plagas en la vía pública. Para plagas en el interior de una propiedad privada, cada vecino debe contratar el servicio correspondiente."
@@ -739,8 +727,8 @@
   "palabras_clave": "sumidero|alcantarilla",
   "mensajes": [
    "El destape de pluviales o desagües particulares/domiciliarios no es competencia del Gobierno de la Ciudad de Buenos Aires, sino que corresponde al frentista. Éstos, desembocan desde el domicilio hacia la calle.",
-   "Los sumideros y/o alcantarillas se sitúan desde el cordón hacia la calle. Para el correcto funcionamiento del sumidero, este no debe estar obstruido por vehículos, basura u hojas. Si ves un vehículo mal estacionado, obstruyendo parcial o totalmente el sumidero, podés reportarlo en la opción \" Vehículo mal estacionado \", adjuntando imágenes del mismo.",
-   "Si lo que querés reportar es la falta de barrido, podés reportarlo ingresando en \" Mejora de barrido \".",
+   "Los sumideros y/o alcantarillas se sitúan desde el cordón hacia la calle. Para el correcto funcionamiento del sumidero, este no debe estar obstruido por vehículos, basura u hojas. Si ves un vehículo mal estacionado, obstruyendo parcial o totalmente el sumidero, podés reportarlo en la opción \"Vehículo mal estacionado\", adjuntando imágenes del mismo.",
+   "Si lo que querés reportar es la falta de barrido, podés reportarlo ingresando en \"Mejora de barrido\".",
    "En caso de que tu solicitud se trate de agua potable o cloaca, deberás comunicarte con AYSA al 0800-321-AGUA (2482)."
   ],
   "foto_obligatoria": true,
@@ -783,7 +771,7 @@
    "De esta forma estás ayudando a personas que lo necesitan y también, reduciendo la cantidad de residuos que genera la Ciudad.",
    "Una vez cargada tu solicitud, dentro de 48 horas hábiles te estará contactando, a travez del correo electronico, la Fundación Vivienda Digna para coordinar el retiro.",
    "La Fundación Vivienda Digna es una ONG que trabaja desde hace 43 años en la construcción, mejoramiento y equipamiento de casas junto a familias de escasos recursos económicos. Podés conocer más información en viviendadigna.org.ar",
-   "Si el bien no se encuentra apto para donación, podés realizar una solicitud de “Retiro de muebles y electrodomésticos en desuso\" ."
+   "Si el bien no se encuentra apto para donación, podés realizar una solicitud de “Retiro de muebles y electrodomésticos en desuso\"."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -844,7 +832,7 @@
  },
  {
   "codigo": "1769605304683",
-  "concepto": "Educación - Boleto Educativo (Educación obligatoria)",
+  "concepto": "Transporte - Boleto Educativo  (Educación obligatoria)",
   "rubro": "EDUCACIÓN",
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
@@ -863,7 +851,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Solo podrás acceder si formás parte de un establecimiento educativo de la Ciudad. Si no pertenecés a un establecimiento educativo y tenés inconvenientes con la plataforma de BA Colaborativa, ingresá acá .",
+   "Solo podrás acceder si formás parte de un establecimiento educativo de la Ciudad. Si no pertenecés a un establecimiento educativo y tenés inconvenientes con la plataforma de BA Colaborativa, ingresá acá.",
    "Esta mesa de ayuda es solamente para inconvenientes técnicos con la plataforma BA Colaborativa, no se tramitan por este medio pedidos vinculados con otras solicitudes.",
    "Acá podés reportar errores en tus datos y solicitar rectificación."
   ],
@@ -878,29 +866,11 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Este trámite corresponde a la articulación de estudios de NIVEL SECUNDARIO, con destino en establecimientos educativos de GESTIÓN ESTATAL de la Ciudad de Buenos Aires. No aplica a establecimientos de gestión privada ni a la Modalidad de Educación de Jóvenes y Adultos, ni a otros niveles educativos.",
    "IMPORTANTE: Este trámite corresponde a la articulación de estudios de NIVEL SECUNDARIO, con destino en establecimientos educativos de GESTIÓN ESTATAL de la Ciudad de Buenos Aires. No aplica a establecimientos de gestión privada ni a la Modalidad de Educación de Jóvenes y Adultos, ni a otros niveles educativos.",
-   "Antes de comenzar el trámite, el solicitante debe presentarse ante la SUPERVISIÓN ESCOLAR correspondiente para manifestar su intención de rendir como libre. La Supervisión evaluará la solicitud, autorizará la condición y designará la escuela sede para los exámenes. El listado de supervisiones puede consultarse en: https://buenosaires.gob.ar/educacion/estudiantes/sistema-educativo/secundario/secundario",
+   "Antes de comenzar el trámite, el solicitante debe presentarse ante la SUPERVISIÓN ESCOLAR correspondiente para manifestar su intención de rendir como libre. La Supervisión evaluará la solicitud, autorizará la condición y designará la escuela sede para los exámenes. Consulta el listado de supervisiones acá.",
+   "Para iniciar este trámite, deberá haberse realizado previamente la solicitud de vacante a través del sistema de Inscripción en Línea y contar con el NÚMERO DE PREINSCRIPCIÓN correspondiente.",
    "Este proceso es válido para estudiantes de instituciones estatales, privadas o del extranjero. Una vez obtenida la nota de la supervisión, se podrá adjuntar junto a la constancia de estudios para que la Oficina de Articulación determine las materias a rendir y el año de ingreso.",
-   "Cabe destacar que en las modalidades Técnica y Artística la condición de libre sólo podrá aplicarse de manera excepcional, debido a la naturaleza práctica de sus talleres, por lo que cada caso será evaluado específicamente por la Supervisión.",
-   "Ante cualquier duda, podés consultar el siguiente instructivo: https://drive.google.com/file/d/1WyMnHme7TFh2opsxbjFCFLPr3-V60U2x/view?usp=sharing"
-  ],
-  "foto_obligatoria": true,
-  "tiene_cuestionario": true,
-  "no_requiere_direccion": true
- },
- {
-  "codigo": "1760555594730",
-  "concepto": "Educación - Movilidad - Dentro de CABA (procedencia: gestión estatal)",
-  "rubro": "EDUCACIÓN",
-  "categoria_madre": "Educación",
-  "palabras_clave": "Educacion|Educación",
-  "mensajes": [
-   "Este trámite aplica únicamente a la articulación de estudios de NIVEL SECUNDARIO, con destino en establecimientos educativos de GESTIÓN ESTATAL de la Ciudad de Buenos Aires. No aplica a establecimientos de gestión privada ni a la Modalidad de Educación de Jóvenes y Adultos, ni a otros niveles educativos.",
-   "IMPORTANTE: Este trámite corresponde si el/la estudiante cursa en una escuela secundaria de gestión estatal de la Ciudad y necesita continuar en otra escuela de gestión estatal.",
-   "Recordá que este trámite solo acredita los estudios ya cursados. No implica ni garantiza la vacante en la escuela de destino.",
-   "En caso de que quieras cursar el 1° o 2° año (Ciclo Básico de CABA) NO corresponde que realices este trámite, EXCEPTO que quieras concurrir a una escuela Técnica o Artística.",
-   "Ante cualquier duda, podés consultar el siguiente instructivo: Estudiantes procedentes de escuelas de gestión estatal"
+   "Para acceder al instructivo sobre el trámite, hacé clic acá"
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": true,
@@ -908,16 +878,13 @@
  },
  {
   "codigo": "1760555965215",
-  "concepto": "Educación - Movilidad - Dentro de CABA (procedencia: gestión privada)",
+  "concepto": "Educación - Movilidad – Estudiantes procedentes de escuelas secundarias de gestión privada de la Ciudad Autónoma de Buenos Aires",
   "rubro": "EDUCACIÓN",
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Este trámite aplica únicamente a la articulación de estudios de NIVEL SECUNDARIO, con destino en establecimientos educativos de GESTIÓN ESTATAL de la Ciudad de Buenos Aires. No aplica a establecimientos de gestión privada ni a la Modalidad de Educación de Jóvenes y Adultos, ni a otros niveles educativos.",
-   "IMPORTANTE: Este trámite corresponde si el/la estudiante cursa en una escuela secundaria de gestión privada de la Ciudad y desea continuar en una escuela estatal de la Ciudad.",
-   "Recordá que este trámite solo acredita los estudios ya cursados. No implica ni garantiza la vacante en la escuela de destino. La misma deberá gestionarse mediante el sistema de Inscripción en Línea.",
-   "En caso de que quieras cursar el 1° o 2° año (Ciclo Básico de CABA) NO corresponde que realices este trámite, EXCEPTO que quieras concurrir a una escuela Técnica o Artística.",
-   "Ante cualquier duda, podés consultar el siguiente instructivo: Estudiantes procedentes de escuelas de gestión privada"
+   "Para realizar el pedido de movilidad deben contar con número de preinscripción, obtenido previamente en el Sistema de Inscripción en Línea. • Este trámite aplica únicamente a la articulación de estudios de NIVEL SECUNDARIO, con destino en establecimientos educativos de GESTIÓN ESTATAL de la Ciudad de Buenos Aires. No aplica a establecimientos de gestión privada ni a la Modalidad de Educación de Jóvenes y Adultos, ni a otros niveles educativos. IMPORTANTE: Este trámite corresponde si el/la estudiante cursa en una escuela secundaria de gestión privada de la Ciudad y desea continuar en una escuela estatal de la Ciudad. • Recordá que este trámite solo acredita los estudios ya cursados. No implica ni garantiza la vacante en la escuela de destino; la cuál deberá gestionarse mediante el sistema de Inscripción En Línea. Considera que en el formulario de inscripción se solicita el número de inscripción. • En caso de que quieras cursar el 1° o 2° año (Ciclo Básico de CABA) NO corresponde que realices este trámite, EXCEPTO que quieras concurrir a una escuela Técnica o Artística.",
+   "Para acceder al instructivo sobre el trámite, hacé clic acá"
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": true,
@@ -925,17 +892,18 @@
  },
  {
   "codigo": "1760555997304",
-  "concepto": "Educación - Movilidad - Interjurisdiccional (otras provincias)",
+  "concepto": "Educación - Movilidad – Estudiantes procedentes de otras provincias",
   "rubro": "EDUCACIÓN",
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Este trámite aplica únicamente a la articulación de estudios de NIVEL SECUNDARIO, con destino en establecimientos educativos de GESTIÓN ESTATAL de la Ciudad de Buenos Aires. No aplica a establecimientos de gestión privada ni a la Modalidad de Educación de Jóvenes y Adultos, ni a otros niveles educativos.",
    "IMPORTANTE: Este trámite corresponde si el/la estudiante cursó en una escuela de la Provincia de Buenos Aires o de otra provincia de la Argentina y desea continuar sus estudios en una escuela de gestión estatal de la Ciudad de Buenos Aires. Este trámite solo acredita los estudios ya cursados y no garantiza la vacante en la escuela de destino, que deberá gestionarse mediante el sistema de Inscripción en Línea.",
+   "Para iniciar este trámite, deberá haberse realizado previamente la solicitud de vacante y contar con el número de preinscripción correspondiente.",
    "DOCUMENTACIÓN • Documento de identidad del estudiante. • Constancia de estudios emitida por escuela de origen firmada, con detalle de plan de estudios, año y ciclo cursados, materias aprobadas y pendientes.",
    "ACLARACIONES SOBRE EL SISTEMA EDUCATIVO ARGENTINO En la Ciudad Autónoma de Buenos Aires, la organización de la Educación Primaria se extiende por siete (7) años y la Educación Secundaria por cinco (5) o seis (6) años.",
    "En consecuencia, para incorporarse al nivel Secundario en la Ciudad, los/as estudiantes de aquellas provincias que presenten una estructura de seis (6) años de nivel Primario, deberán tener aprobado al menos el primer año de Educación Secundaria en su jurisdicción de origen.",
-   "Ante cualquier duda, podés consultar el siguiente instructivo: Estudiantes procedentes de otras provincias"
+   "Para acceder al instructivo sobre el trámite, hacé clic acá"
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": true,
@@ -943,17 +911,18 @@
  },
  {
   "codigo": "1760556025916",
-  "concepto": "Educación - Movilidad - Internacional (estudiantes provenientes del exterior)",
+  "concepto": "Educación - Movilidad - Estudiantes procedentes de otros países",
   "rubro": "EDUCACIÓN",
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Este trámite aplica exclusivamente a la articulación de estudios de Nivel Secundario realizados en el extranjero, con destino a establecimientos educativos de gestión estatal de la CABA. No corresponde a instituciones de gestión privada, a la Modalidad de Educación de Jóvenes y Adultos , ni a otros niveles educativos.",
-   "IMPORTANTE: El trámite corresponde a estudiantes que hayan cursado en una escuela de otro país y deseen continuar sus estudios en una escuela estatal de la Ciudad. Acredita únicamente los estudios ya cursados y no garantiza vacante , la cual debe gestionarse a través del sistema de Inscripción en Línea.",
-   "DOCUMENTACIÓN • Documento de identidad del estudiante • Documentación oficial emitida por la escuela del país de origen, que detalle plan de estudios, año y ciclo cursados, materias aprobadas y pendientes • En caso de estar redactada en un idioma distinto al español (excepto Brasil), deberá presentarse traducción pública realizada en Argentina y validada por el Colegio de Traductores Públicos .",
-   "Ante cualquier duda, podés consultar el siguiente instructivo: Estudiantes procedentes de otros países",
-   "ACLARACIONES SOBRE EL SISTEMA EDUCATIVO ARGENTINO En la Ciudad Autónoma de Buenos Aires, la organización de la Educación Primaria se extiende por siete (7) años y la Educación Secundaria por cinco (5) o seis (6) años.",
-   "En consecuencia, para incorporarse al nivel Secundario en la Ciudad, los/as estudiantes de aquellas jurisdicciones que presenten una estructura de seis (6) años de nivel Primario, deberán tener aprobado al menos el primer año de Educación Secundaria en su país de origen"
+   "Este trámite aplica exclusivamente a la articulación de estudios de Nivel Secundario realizados en el extranjero, con destino a establecimientos educativos de gestión estatal de la CABA. No corresponde a instituciones de gestión privada, a la Modalidad de Educación de Jóvenes y Adultos, ni a otros niveles educativos.",
+   "IMPORTANTE: El trámite corresponde a estudiantes que hayan cursado en una escuela de otro país y deseen continuar sus estudios en una escuela estatal de la Ciudad. Acredita únicamente los estudios ya cursados y no garantiza vacante, la cual debe gestionarse a través del sistema de Inscripción en Línea.",
+   "Para iniciar este trámite, deberá haberse realizado previamente la solicitud de vacante y contar con el número de preinscripción correspondiente DOCUMENTACIÓN Documento de identidad del estudiante • Documentación oficial emitida por la escuela del país de origen, que detalle plan de estudios, año y ciclo cursados, materias aprobadas y pendientes En caso de estar redactada en un idioma distinto al español (excepto Brasil), deberá presentarse traducción pública realizada en Argentina y validada por el Colegio de Traductores Públicos.",
+   "ACLARACIONES SOBRE EL SISTEMA EDUCATIVO ARGENTINO.",
+   "En la Ciudad Autónoma de Buenos Aires, la organización de la Educación Primaria se extiende por siete (7) años y la Educación Secundaria por cinco (5) o seis (6) años",
+   "En consecuencia, para incorporarse al nivel Secundario en la Ciudad, los/as estudiantes de aquellas jurisdicciones que presenten una estructura de seis (6) años de nivel Primario, deberán tener aprobado al menos el primer año de Educación Secundaria en su país de origen",
+   "Para acceder al instructivo sobre el trámite, hacé clic acá"
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": true,
@@ -981,7 +950,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma AprendeBA.",
-   "Podés acceder a los instructivos para trabajar en AprendeBA acá .",
+   "Podés acceder a los instructivos para trabajar en AprendeBA acá.",
    "Para consultar sobre, «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -996,7 +965,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA - Modalidad Adultos",
-   "Podés acceder a los instructivos para trabajar en AprendeBA acá .",
+   "Podés acceder a los instructivos para trabajar en AprendeBA acá.",
    "Para consultar sobre los módulos «Gestión de Pases», «Inscriptos», «Matriculados»,, «Recursos Externos», «Generación de certificado finalización de estudios» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1011,7 +980,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA - Modalidad Adultos",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre los módulos «Gestión de Pases», «Inscriptos», «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones»,y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1027,7 +996,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1042,7 +1011,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1057,7 +1026,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1072,7 +1041,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1087,7 +1056,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1102,7 +1071,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1117,7 +1086,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1132,7 +1101,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1147,7 +1116,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1162,7 +1131,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1177,7 +1146,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1192,7 +1161,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1207,7 +1176,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1222,7 +1191,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1237,7 +1206,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1253,7 +1222,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1268,7 +1237,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1284,7 +1253,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1300,7 +1269,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1316,7 +1285,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1332,7 +1301,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1348,7 +1317,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1364,7 +1333,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1380,7 +1349,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1396,7 +1365,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1412,7 +1381,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1428,7 +1397,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1444,7 +1413,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1459,7 +1428,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1475,7 +1444,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1491,7 +1460,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1507,7 +1476,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1523,7 +1492,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1539,7 +1508,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1555,7 +1524,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1571,7 +1540,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1587,7 +1556,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1603,7 +1572,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1619,7 +1588,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1635,7 +1604,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1651,7 +1620,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1667,7 +1636,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1683,7 +1652,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1699,7 +1668,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1715,7 +1684,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1731,7 +1700,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1747,7 +1716,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1763,7 +1732,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1779,7 +1748,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -1794,7 +1763,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1810,7 +1779,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1826,7 +1795,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1842,7 +1811,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1858,7 +1827,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1875,7 +1844,7 @@
   "mensajes": [
    "Antes de ingresar tu solicitud, tené en cuenta:",
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA.",
    "Si estás de acuerdo clickeá confirmar."
@@ -1892,7 +1861,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1908,7 +1877,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -1924,7 +1893,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma AprendeBA.",
-   "Podés acceder a los instructivos para trabajar en Secundaria Aprende acá ."
+   "Podés acceder a los instructivos para trabajar en Secundaria Aprende acá."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -1938,7 +1907,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la herramienta Grillas Horarias con IA.",
-   "Podés acceder a los instructivos para trabajar con tu Grilla Horaria acá ."
+   "Podés acceder a los instructivos para trabajar con tu Grilla Horaria acá."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -1951,7 +1920,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -1965,7 +1934,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -1979,7 +1948,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -1993,7 +1962,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2007,7 +1976,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2021,7 +1990,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2035,7 +2004,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2049,7 +2018,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2063,7 +2032,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2077,7 +2046,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente.",
    "Antes de iniciar tu consulta, asegurate de estar ingresando al sistema con el usuario de Escuelas Seguras. Este usuario es distinto al pedagógico, y se compone por la característica del establecimiento, seguido de la letra “X”. Por ejemplo: A-999X"
   ],
@@ -2092,7 +2061,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente.",
    "Antes de iniciar tu consulta, asegurate de estar ingresando al sistema con el usuario de Escuelas Seguras. Este usuario es distinto al pedagógico, y se compone por la característica del establecimiento, seguido de la letra “X”. Por ejemplo: A-999X"
   ],
@@ -2107,7 +2076,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente.",
    "Antes de iniciar tu consulta, asegurate de estar ingresando al sistema con el usuario de Escuelas Seguras. Este usuario es distinto al pedagógico, y se compone por la característica del establecimiento, seguido de la letra “X”. Por ejemplo: A-999X"
   ],
@@ -2122,7 +2091,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente.",
    "Antes de iniciar tu consulta, asegurate de estar ingresando al sistema con el usuario de Escuelas Seguras. Este usuario es distinto al pedagógico, y se compone por la característica del establecimiento, seguido de la letra “X”. Por ejemplo: A-999X"
   ],
@@ -2137,7 +2106,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente.",
    "Antes de iniciar tu consulta, asegurate de estar ingresando al sistema con el usuario de Escuelas Seguras. Este usuario es distinto al pedagógico, y se compone por la característica del establecimiento, seguido de la letra “X”. Por ejemplo: A-999X"
   ],
@@ -2152,7 +2121,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente.",
    "Antes de iniciar tu consulta, asegurate de estar ingresando al sistema con el usuario de Escuelas Seguras. Este usuario es distinto al pedagógico, y se compone por la característica del establecimiento, seguido de la letra “X”. Por ejemplo: A-999X.",
    "Recordá que si no cargaste las fechas de simulacros realizados en años anteriores, el sistema no te habilitará la carga de las fechas programadas en el presente ciclo lectivo."
@@ -2168,7 +2137,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente.",
    "Antes de iniciar tu consulta, asegurate de estar ingresando al sistema con el usuario de Escuelas Seguras. Este usuario es distinto al pedagógico, y se compone por la característica del establecimiento, seguido de la letra “X”. Por ejemplo: A-999X"
   ],
@@ -2183,7 +2152,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente.",
    "Antes de iniciar tu consulta, asegurate de estar ingresando al sistema con el usuario de Escuelas Seguras. Este usuario es distinto al pedagógico, y se compone por la característica del establecimiento, seguido de la letra “X”. Por ejemplo: A-999X"
   ],
@@ -2198,7 +2167,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2212,7 +2181,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2226,7 +2195,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2240,7 +2209,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2254,7 +2223,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2268,7 +2237,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2282,7 +2251,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2296,7 +2265,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2310,7 +2279,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2324,7 +2293,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2338,7 +2307,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2352,7 +2321,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2366,7 +2335,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2380,7 +2349,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2394,7 +2363,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2408,7 +2377,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2422,7 +2391,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2436,7 +2405,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2450,7 +2419,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2464,7 +2433,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés consultar los instructivos de cada uno de los trámites acá .",
+   "Podés consultar los instructivos de cada uno de los trámites acá.",
    "Si tu consulta es acerca de una presentación ya realizada, compartinos el número de «Actuación» otorgado por el sistema para facilitar y agilizar el análisis del problema. También te pedimos que nos envíes capturas de pantalla en donde se pueda apreciar el error, esto nos va a permitir identificar el problema más rápidamente."
   ],
   "foto_obligatoria": false,
@@ -2478,7 +2447,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés acceder a los instructivos para trabajar en la plataforma acá .",
+   "Podés acceder a los instructivos para trabajar en la plataforma acá.",
    "Consulte aquí su validador de la rendición de aporte."
   ],
   "foto_obligatoria": true,
@@ -2508,7 +2477,7 @@
    "Si formás parte del equipo directivo del establecimiento, acá podés cargar solicitudes de mobiliario escolar para reposición o espacios nuevos.",
    "Se contempla la cobertura de mobiliario para espacios áulicos.",
    "Si necesitás cubrir mobiliario escolar no áulico, ingresá acá.",
-   "Importante :esta solicitud generará un relevamiento en el establecimiento escolar. El mobiliario faltante se va a definir según su resultado.",
+   "Importante:esta solicitud generará un relevamiento en el establecimiento escolar. El mobiliario faltante se va a definir según su resultado.",
    "La Dirección General de Servicios a las Escuelas (DGSE) está realizando anualmente el relevamiento del estado del mobiliario escolar."
   ],
   "foto_obligatoria": true,
@@ -2523,9 +2492,9 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Si formás parte del equipo directivo del establecimiento, acá podés cargar solicitudes de mobiliario escolar para reposición o espacios nuevos.",
-   "Se contempla la cobertura de mobiliario para espacios no áulicos , como ser: sala de docentes, SUM, comedor escolar, talleres, bibliotecas y entre otros.",
+   "Se contempla la cobertura de mobiliario para espacios no áulicos, como ser: sala de docentes, SUM, comedor escolar, talleres, bibliotecas y entre otros.",
    "Si necesitás cubrir mobiliario áulico ingresá acá.",
-   "Importante : esta solicitud generará un relevamiento en el establecimiento escolar. El mobiliario faltante se va a definir según su resultado.",
+   "Importante: esta solicitud generará un relevamiento en el establecimiento escolar. El mobiliario faltante se va a definir según su resultado.",
    "La Dirección General de Servicios a las Escuelas (DGSE) está realizando anualmente el relevamiento del estado del mobiliario escolar."
   ],
   "foto_obligatoria": true,
@@ -2567,9 +2536,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Acá podés ingresar a la mesa de ayuda del soporte técnico de equipamiento y conectividad para establecimientos educativos de la Ciudad.",
-   "Si tenés inconvenientes para acceder a las funcionalidades del sistema SIGAF, comunicate con el equipo de la Mesa de Ayuda . .",
-   "Por soporte del sistema SADE contactate con su Mesa de Ayuda ."
+   "Este canal es exclusivamente para problemas de conexión a internet en el establecimiento educativo. Podés solicitar soporte si: • No hay conexión a internet en todo el establecimiento; • Hay problemas de conectividad en un sector o aula específica. Este canal NO CORRESPONDE para: • Problemas con los equipos tecnológicos, como computadoras, impresoras, escáneres; programas o aplicaciones, como Microsoft Office; • Inconvenientes para acceder a páginas web o plataformas institucionales. • Solicitud de acceso a páginas bloqueadas. Si el inconveniente está relacionado con el Equipamiento tecnológico o con el alta de AD ingresá a la mesa de ayuda correspondiente. Para otros sistemas, utilizá sus canales de soporte: • Si tenés inconvenientes para acceder a las funcionalidades de SIGAF, comunicate con la Mesa de ayuda • Para recibir soporte sobre SADE, contactate con su Mesa de ayuda • Para solicitar acceso a páginas web bloqueadas, completá el formulario de filtro de contenidos. Antes de solicitar asistencia Te recomendamos realizar primero las verificaciones indicadas en la ficha de AUTODIAGNÓSTICO. Estas verificaciones permiten identificar si el problema puede resolverse sin una visita técnica y en menos tiempo. SI DESPUÉS DE REALIZAR LAS VERIFICACIONES EL PROBLEMA PERSISTE, CONTINUÁ CON EL FORMULARIO."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -2583,8 +2550,8 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Acá podés ingresar a la mesa de ayuda del soporte técnico de equipamiento tecnológico administrativo para establecimientos educativos de la Ciudad.",
-   "Si tenés inconvenientes para acceder a las funcionalidades del sistema SIGAF, comunicate con el equipo de la Mesa de Ayuda . .",
-   "Por soporte del sistema SADE contactate con su Mesa de Ayuda ."
+   "Si tenés inconvenientes para acceder a las funcionalidades del sistema SIGAF, comunicate con el equipo de la Mesa de Ayuda. .",
+   "Por soporte del sistema SADE contactate con su Mesa de Ayuda."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -2691,7 +2658,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés acceder a la información general acá ."
+   "Podés acceder a la información general acá."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -2704,7 +2671,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés acceder a la información general acá ."
+   "Podés acceder a la información general acá."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -2717,7 +2684,7 @@
   "categoria_madre": "Educación",
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
-   "Podés acceder a la información general acá ."
+   "Podés acceder a la información general acá."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -2731,7 +2698,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Acá podés ingresar a la mesa de ayuda de la plataforma SITED",
-   "Podés acceder a las preguntas frecuentes para trabajar en SITED acá ."
+   "Podés acceder a las preguntas frecuentes para trabajar en SITED acá."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -2856,7 +2823,7 @@
   "palabras_clave": "Ecobici|bici|bicis|bicicleta|bicicletas|estación|rota|reparación",
   "mensajes": [
    "Acá podés pedir la reparación de una estación del sistema BA Ecobici por Tembici. Esto incluye: una estación fuera de servicio o con bicicletas bloqueadas.",
-   "Si querés es solicitar la reparación de una bicicleta, ingresá acá ."
+   "Si querés es solicitar la reparación de una bicicleta, ingresá acá."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -2974,7 +2941,7 @@
    "Acá podés reportar la falta de recolección de residuos secos para aquellos generadores inscriptos como grandes generadores de residuos."
   ],
   "foto_obligatoria": true,
-  "tiene_cuestionario": false,
+  "tiene_cuestionario": true,
   "no_requiere_direccion": false
  },
  {
@@ -3181,7 +3148,7 @@
  },
  {
   "codigo": "1680548530885",
-  "concepto": "GCBA Interna",
+  "concepto": "6CB4 1NT3RN4",
   "rubro": "LIBRO DE QUEJAS",
   "categoria_madre": "Mesa de ayuda de sistemas y trámites digitales",
   "palabras_clave": "notebook",
@@ -3214,7 +3181,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -3229,7 +3196,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -3244,7 +3211,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -3259,7 +3226,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -3274,7 +3241,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -3289,7 +3256,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -3305,7 +3272,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -3321,7 +3288,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -3337,7 +3304,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -3352,7 +3319,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -3368,7 +3335,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -3384,7 +3351,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -3400,7 +3367,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI."
   ],
   "foto_obligatoria": false,
@@ -3415,7 +3382,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -3431,7 +3398,7 @@
   "palabras_clave": "Educacion|Educación",
   "mensajes": [
    "Estás ingresando a la mesa de ayuda de la plataforma Aprende BA.",
-   "Podés acceder a los instructivos para trabajar en Aprende BA acá .",
+   "Podés acceder a los instructivos para trabajar en Aprende BA acá.",
    "Para consultar sobre «Gestión de Pases», «Inscriptos» y «Matriculados» tené a mano los siguientes datos del estudiante: Nombre, Apellido y N.° DNI.",
    "Para consultar sobre el módulo «Calificaciones» y «Plan de estudios», tené a mano el nombre del plan de estudios correspondiente, tal como figura en la plataforma Aprende BA."
   ],
@@ -3448,7 +3415,7 @@
   "mensajes": [
    "Acá podés solicitar el hidrolavado y limpieza de frentes vandalizados con grafitis o pegatinas.",
    "El resultado del hidrolavado dependerá de la superficie que será objeto de limpieza. El mismo puede variar dependiendo del material, siendo más difícil el trabajo sobre mármoles y superficies porosas.",
-   "Si lo que querés es pedir la pintura de un frente, ingresá en “Pintura sobre grafitis” .",
+   "Si lo que querés es pedir la pintura de un frente, ingresá en “Pintura sobre grafitis”.",
    "Te solicitamos que cargues la mayor cantidad de datos para poder ayudarnos a mejorar la calidad de nuestro servicio."
   ],
   "foto_obligatoria": true,
@@ -3494,7 +3461,7 @@
   "mensajes": [
    "Acá podés pedir la higienización, desinfección, desinsectación y/o desratización y desmalezamiento, de un terreno baldío o casa abandonada, que manifieste condiciones de falta de higiene y salubridad.",
    "Tené en cuenta que, al ser una propiedad privada, el Gobierno debe intimar previamente al titular para que realice las tareas pertinentes conforme la Ordenanza 33.581/MCBA/77 y la Resolución 629-GCABA-SECACGC/2023, respetando los plazos establecidos.",
-   "Si necesitas la desratización en el espacio público, ingresá tu solicitud desde la opción de \"Desratizar, desinsectar y desinfectar en vía pública\" .",
+   "Si necesitas la desratización en el espacio público, ingresá tu solicitud desde la opción de \"Desratizar, desinsectar y desinfectar en vía pública\".",
    "Deberás contar con una fotografía que ilustre la situación, cuanto más clara la imagen será mejor para el análisis de la solicitud. Si tenés visualización del terreno desde un edificio, te pedimos que subas esa foto también, cuando cargues tu pedido."
   ],
   "foto_obligatoria": true,
@@ -3558,7 +3525,7 @@
    "Aquí podés reportar un inconveniente con el Programa de Autoexclusión de las Salas de Juego.",
    "La autoexclusión constituye una herramienta de acompañamiento al tratamiento de los trastornos adictivos relacionados con los juegos de azar.",
    "Permite a aquellas personas, que voluntariamente lo decidan, excluirse a sí mismas de ingresar y permanecer en las salas de juego bajo jurisdicción de Lotería de la Ciudad de Buenos Aires.",
-   "Para conocer más sobre el programa y la política de juego responsables, ingresá acá ."
+   "Para conocer más sobre el programa y la política de juego responsables, ingresá acá."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": false,
@@ -3573,7 +3540,7 @@
   "mensajes": [
    "Acá podés reportar inconvenientes con el curso de educación vial para realizar el trámite de otorgamiento y/o ampliación de la licencia de conducir. Esto incluye: entender qué curso debés realizar según la categoría a la que aspiras, reportar inconvenientes con el link de acceso al curso virtual o incidencias con la fecha que te otorgaron para realizarlo.",
    "No se tramitan por este medio: problemas generales con las licencias de conducir.",
-   "Si lo que tenés es un problema con la charla de renovación, ingresá aquí .",
+   "Si lo que tenés es un problema con la charla de renovación, ingresá aquí.",
    "Recordá que el curso dictado por la Agencia Nacional de Seguridad Vial, no tiene validez en la Ciudad Autónoma de Buenos Aires. Podés elegir hacerlo con instructores del GCBA , o bien, hacerlo en cualquiera de las Academias de Conducir Habilitadas."
   ],
   "foto_obligatoria": false,
@@ -3589,7 +3556,7 @@
   "mensajes": [
    "Acá podés reportar inconvenientes con un link de un turno. Esto incluye: el link que figura en el correo tiene errores, se encuentra vencido o bien, no llega el correo con el link.",
    "Este canal es una mesa de ayuda frente a incidencias con turnos, no se tramitan por este medio solicitudes de turnos en primera instancia.",
-   "Si necesitás ayuda con un turno de Salud, ingresá en \" Inconvenientes con turnos en Centro de Salud u Hospital Público \"."
+   "Si necesitás ayuda con un turno de Salud, ingresá en \"Inconvenientes con turnos en Centro de Salud u Hospital Público\"."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -3617,8 +3584,8 @@
   "palabras_clave": "Ecobici|bici|bicis|bicicleta|bicicletas|registro|usuario",
   "mensajes": [
    "Acá podés reportar un problema con el registro de usuario para utilizar el sistema BA Ecobici por Tembici.",
-   "Recordá que para utilizar el sistema deberás registrarte en la aplicación con una tarjeta de crédito internacional. Si no contás con tarjeta, podes acceder al paquete “abre tu cuenta” del Banco Itaú o realizarlo de manera presencial, únicamente sacando un turno .",
-   "Si no recordás tu contraseña, deberás contactarnos de lunes a viernes de 8 a 20 h a través de nuestro canal de chat ingresando acá .",
+   "Recordá que para utilizar el sistema deberás registrarte en la aplicación con una tarjeta de crédito internacional. Si no contás con tarjeta, podes acceder al paquete “abre tu cuenta” del Banco Itaú o realizarlo de manera presencial, únicamente sacando un turno.",
+   "Si no recordás tu contraseña, deberás contactarnos de lunes a viernes de 8 a 20 h a través de nuestro canal de chat ingresando acá.",
    "Si te registraste con tarjeta de crédito, te cobraremos un monto de $50 que se verá reflejado en tu resumen de cuenta. Es una suma reembolsable cuya devolución puede tardar hasta siete días."
   ],
   "foto_obligatoria": false,
@@ -3633,8 +3600,8 @@
   "palabras_clave": "Ecobici|bici|bicis|bicicleta|bicicletas|retiro|devolución",
   "mensajes": [
    "Acá podés reportar un problema relacionado con el retiro o la devolución de la bicicleta del sistema de Transporte Público de Bicicleta.",
-   "Si lo que querés es reportar un inconveniente con el registro de usuario BA Ecobici por Tembici, ingresá acá .",
-   "Si necesitás solicitar la reparación de una bicicleta, hace clic acá .",
+   "Si lo que querés es reportar un inconveniente con el registro de usuario BA Ecobici por Tembici, ingresá acá.",
+   "Si necesitás solicitar la reparación de una bicicleta, hace clic acá.",
    "Recordá que, si te robaron la bicicleta, deberás realizar la denuncia policial correspondiente.",
    "Asegurate que la bicicleta quede bien anclada después del bloqueo, aparecerá una luz verde."
   ],
@@ -3680,7 +3647,7 @@
    "Acá podés reportar inconvenientes con el sistema de turnos. Esto incluye: inconsistencia del nombre de la cita, problemas con el correo electrónico de confirmación del turno y errores del sistema que no permiten la reserva de una cita.",
    "En el caso de que quieras reportar un error, te pedimos que nos adjuntes una imagen de lo que observas en el sistema, incluyendo el mensaje que este brinda.",
    "Este canal es una mesa de ayuda frente a incidencias con turnos, no se tramitan por este medio solicitudes de turnos en primera instancia.",
-   "Si necesitás ayuda con un turno de Salud, ingresá en “ Inconvenientes con turnos en Centro de Salud u Hospital Público \"."
+   "Si necesitás ayuda con un turno de Salud, ingresá en “Inconvenientes con turnos en Centro de Salud u Hospital Público\"."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -3736,7 +3703,7 @@
   "palabras_clave": "licencia|charla|licencias,|conducir|renovación|Licencia|tramite|tramites|trámites|trámite|Licencias|Charla",
   "mensajes": [
    "Acá podés reportar inconvenientes con la finalización y validación de la charla para la renovación de licencias de conducir. Esto incluye: problemas para finalizar la charla, inconsistencias de los datos personales una vez finalizada la misma e inconvenientes vinculados con que el sistema no reconoce la charla como realizada y vigente, cuando sí lo está.",
-   "Si lo que tenés es un inconveniente con el curso de educación vial para el otorgamiento o la ampliación de la licencia de conducir, ingresá aquí .",
+   "Si lo que tenés es un inconveniente con el curso de educación vial para el otorgamiento o la ampliación de la licencia de conducir, ingresá aquí.",
    "No se tramitan por este medio: problemas generales con las licencias, ni inconvenientes con los cursos de educación vial para otorgamiento."
   ],
   "foto_obligatoria": false,
@@ -3859,21 +3826,6 @@
   "no_requiere_direccion": false
  },
  {
-  "codigo": "1564589898993",
-  "concepto": "Inconvenientes con trámites",
-  "rubro": "LIBRO DE QUEJAS",
-  "categoria_madre": "Sugerencias y Libro de Quejas",
-  "palabras_clave": "queja|reclamo|inconvenientes|trámite|inconveniente|tramite|tramites|trámites",
-  "mensajes": [
-   "Acá podés reportar problemas relacionados con condiciones edilicias, organización y atención personal.",
-   "Los problemas vinculados con sistemas y trámites digitales ingresan por la siguientes temáticas: bacolaborativa.buenosaires.gob.ar/categorias/83 .",
-   "Los problemas vinculados con Salud, ya sea turnos o atención, se ingresan por aquí: bacolaborativa.buenosaires.gob.ar/categorias/32 ."
-  ],
-  "foto_obligatoria": false,
-  "tiene_cuestionario": true,
-  "no_requiere_direccion": false
- },
- {
   "codigo": "172001",
   "concepto": "Inconvenientes ocasionados durante obras del subte en zona obelisco",
   "rubro": "DESARROLLO URBANO",
@@ -3945,8 +3897,8 @@
   "palabras_clave": "Defensa|consumidor|consumidores|derechos|tarjeta|débito|sobreprecio|anuncio|estafa",
   "mensajes": [
    "Acá podés solicitar una inspección para constatar situaciones de posibles incumplimientos a la normativa de Lealtad Comercial que hayas detectado en la vía pública, un local comercial o en una página web (por ejemplo, falta de exhibición de precios, diferencia de precio góndola caja o publicidad engañosa entre otros).",
-   "Si lo que querés es realizar una denuncia por haber tenido inconvenientes en el marco de los derechos del consumidor, podés realizarla por medio de la web de “ Defensa al Consumidor \" y te agendaremos una audiencia de conciliación para resolver tu conflicto.",
-   "Para reportar locales comerciales que no aceptan tarjetas, no entregan factura o comprobante válido deberás ingresar en “ ARCA \"."
+   "Si lo que querés es realizar una denuncia por haber tenido inconvenientes en el marco de los derechos del consumidor, podés realizarla por medio de la web de “Defensa al Consumidor\" y te agendaremos una audiencia de conciliación para resolver tu conflicto.",
+   "Para reportar locales comerciales que no aceptan tarjetas, no entregan factura o comprobante válido deberás ingresar en “ARCA\"."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -3984,7 +3936,7 @@
  },
  {
   "codigo": "1408634639730",
-  "concepto": "Instalación / Reparación cartel indicador de nombre de calle",
+  "concepto": "CARTEL INDICADOR NOMBRE DE CALLE: Instalación/Reparación",
   "rubro": "MOBILIARIO URBANO",
   "categoria_madre": "Tránsito y Transporte",
   "palabras_clave": "cartel|calle|indicador|indica|calles|nombre|señalizaciones|señales|reparacion|instalación|instalar|acomodar|arreglar|reparar|mejorar|cambiar|espacio|publico|señal|ajustar|remplazar|ubicacion",
@@ -4127,7 +4079,7 @@
    "Acá podés reportar una calle que se encuentra anegada/inundada.",
    "Tené en cuenta que si se trata de un caño de agua potable o cloaca deberás comunicarte con AYSA al 0800-321-AGUA (2482).",
    "Para el correcto funcionamiento del sumidero, este no debe estar obstruido por vehículos, basura u hojas. Si ves un vehículo mal estacionado, obstruyendo parcial o totalmente el sumidero, podés reportarlo en la opción “Vehículo mal estacionado”, adjuntando imágenes del mismo.",
-   "Si lo que querés reportar es la falta de barrido, que afecta al sumidero, podés reportarlo ingresando en \" Mejora de barrido \""
+   "Si lo que querés reportar es la falta de barrido, que afecta al sumidero, podés reportarlo ingresando en \"Mejora de barrido\""
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": false,
@@ -4355,7 +4307,7 @@
   "mensajes": [
    "Acá podés reportar un establecimiento comercial, consorcio o edificio de propiedad horizontal que no cumpla con las normas de gestión de residuos.",
    "La normativa exige: tener recipientes especiales para cada fracción de residuos (reciclables y húmedos), que los mismos estén debidamente señalizados, y que el responsable entregue correctamente los residuos reciclables al recuperador/cooperativa asignados.",
-   "Si lo que querés es reportar un establecimiento que dispone los residuos en la vía pública, fuera de horario o sin embolsar, ingresá tu solicitud desde la opción de “ Irregularidades en la disposición de residuos de establecimientos \"."
+   "Si lo que querés es reportar un establecimiento que dispone los residuos en la vía pública, fuera de horario o sin embolsar, ingresá tu solicitud desde la opción de “Irregularidades en la disposición de residuos de establecimientos\"."
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": true,
@@ -4512,8 +4464,8 @@
   "palabras_clave": "vaciado|vaciar|cesto|papelera|limpiar|saneamiento|urbano",
   "mensajes": [
    "Acá podés solicitar el lavado de un cesto papelero que se encuentre con falta de higiene o malos olores.",
-   "Si lo que querés es solicitar el retiro de los residuos de un cesto papelero que aún no fue vaciado, ingresá en Vaciado de cesto papelero .",
-   "Si te referís a un contenedor de residuos, ingresá tu solicitud desde la opción de Lavado de contenedor ."
+   "Si lo que querés es solicitar el retiro de los residuos de un cesto papelero que aún no fue vaciado, ingresá en Vaciado de cesto papelero.",
+   "Si te referís a un contenedor de residuos, ingresá tu solicitud desde la opción de Lavado de contenedor."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -4527,7 +4479,7 @@
   "palabras_clave": "limpieza|vaciado|vaciar|basura|contenedor|lleno|sucio|recipiente|saneamiento|urbano",
   "mensajes": [
    "Acá podés solicitar el lavado de un contenedor de residuos que se encuentre con falta de higiene o malos olores.",
-   "Si lo que querés es solicitar el retiro de los residuos de un contenedor que aún no fue vaciado, ingresá en Vaciado de contenedor ."
+   "Si lo que querés es solicitar el retiro de los residuos de un contenedor que aún no fue vaciado, ingresá en Vaciado de contenedor."
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": true,
@@ -4767,7 +4719,7 @@
    "Aquí podés solicitar la reparación de monumentos, bustos, estatuas, mástiles, jarrones, placas, o monolitos, que se encuentren deteriorados o vandalizados dentro de un parque o una plaza."
   ],
   "foto_obligatoria": true,
-  "tiene_cuestionario": false,
+  "tiene_cuestionario": true,
   "no_requiere_direccion": false
  },
  {
@@ -4947,13 +4899,13 @@
  },
  {
   "codigo": "1516374817349",
-  "concepto": "TAPA DE EMPRESA DE SERVICIO PUBLICO: Rota/Faltante",
+  "concepto": "CALLE - TAPA DE EMPRESA DE SERVICIO PUBLICO: Nivelación/Reparación/Reposición",
   "rubro": "CALZADA",
   "categoria_madre": "Calles",
   "palabras_clave": "Reparación/Nivelación|de|tapa|empresa|servicio|público|en|calle|nivelacion|reparacion",
   "mensajes": [
    "Aquí podés solicitar la reparación, reposición y nivelación de una tapa de empresa de servicio público en la calle que se encuentre rota, faltante o desnivelada.",
-   "Si la tapa de empresa de servicio público se encuentra en la vereda, ingresá acá ."
+   "Si la tapa de empresa de servicio público se encuentra en la vereda, ingresá acá."
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": false,
@@ -4967,7 +4919,7 @@
   "palabras_clave": "tapa|tapas|chapa|empresa|servicio|reparacion|nivelacion|falta|faltante|sin|rota|vereda|acera",
   "mensajes": [
    "Aquí podés solicitar la reparación, reposición y nivelación de una tapa de empresa de servicio público en la vereda que se encuentre rota, faltante o desnivelada.",
-   "Si la tapa de empresa de servicio público se encuentra en la calle, ingresá acá ."
+   "Si la tapa de empresa de servicio público se encuentra en la calle, ingresá acá."
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": false,
@@ -5255,7 +5207,7 @@
   "categoria_madre": "Mesa de ayuda de sistemas y trámites digitales",
   "palabras_clave": "Personas|Situación|Calle|situacion|persona",
   "mensajes": [
-   "Aquí podés iniciar una solicitud para que la Red de Atención asista a las personas en situación de calle y le ofrezcan un traslado a uno de los Centros de Inclusión Social , adaptados para grupos familiares, para personas solas (según su género) o para madres con niñas o niños.",
+   "Aquí podés iniciar una solicitud para que la Red de Atención asista a las personas en situación de calle y le ofrezcan un traslado a uno de los Centros de Inclusión Social, adaptados para grupos familiares, para personas solas (según su género) o para madres con niñas o niños.",
    "La Red de Atención se ocupa de asistir a personas y a familias en condición de emergencia social. Nuestros equipos, conformados por psicólogos, trabajadores sociales y operadores sociales, recorren durante las 24 horas las comunas porteñas para ofrecer una asistencia integral inmediata a la población en situación de vulnerabilidad social.",
    "En los Centros de Inclusión Social se les brinda: Atención, contención y seguimiento profesional. Elementos de higiene personal. Ducha. Ropa. Comida caliente. Cama.",
    "Recordá que cuanta más información nos brindes, más rápido asistiremos a las personas."
@@ -5369,21 +5321,6 @@
   "no_requiere_direccion": true
  },
  {
-  "codigo": "176008",
-  "concepto": "Problemas con intervenciones de arbolado",
-  "rubro": "ARBOLADO",
-  "categoria_madre": "Arbolado",
-  "palabras_clave": "problemas|obras|arbolado|poda|corte|raiz|plantacion|personal|arbol|inconvenientes|intervencion|árbol|raíz|plantación|extracción",
-  "mensajes": [
-   "Acá podés reportar problemas con el trabajo realizado sobre el arbolado público, tanto en veredas como en un espacio verde.",
-   "Si te referís a raíces de un árbol que están rompiendo la vereda, ingresá tu solicitud desde la opción de “Reparación de vereda”.",
-   "Si querés pedir la poda de ramas de un árbol, solicita “Poda de árbol/despeje de luminaria o semáforo\"."
-  ],
-  "foto_obligatoria": false,
-  "tiene_cuestionario": false,
-  "no_requiere_direccion": false
- },
- {
   "codigo": "1776099713422",
   "concepto": "Problemas con la app BAX",
   "rubro": "MDA",
@@ -5400,19 +5337,6 @@
   "no_requiere_direccion": true
  },
  {
-  "codigo": "155016",
-  "concepto": "CALLE: Problemas con obras en ejecución",
-  "rubro": "CALZADA",
-  "categoria_madre": "Calles",
-  "palabras_clave": "problemas|obras|bacheo|pavimentacion|calzada|calle|personal|realiza|inconvenientes|bache|pozo|poso",
-  "mensajes": [
-   "Aquí podés reportar inconvenientes generados por los trabajos de pavimentación y reparación de baches llevados a cabo por el Gobierno de la Ciudad de Buenos Aires."
-  ],
-  "foto_obligatoria": false,
-  "tiene_cuestionario": false,
-  "no_requiere_direccion": false
- },
- {
   "codigo": "1675868291999",
   "concepto": "Propuesta para la mejora de la organización de bancos, cestos de basura y/o cartelería en Ecoparque Interactivo",
   "rubro": "ESPACIOS VERDES",
@@ -5427,20 +5351,6 @@
   "no_requiere_direccion": true
  },
  {
-  "codigo": "1488806341379",
-  "concepto": "Propuestas para la mejora en trámites",
-  "rubro": "LIBRO DE QUEJAS",
-  "categoria_madre": "Sugerencias y Libro de Quejas",
-  "palabras_clave": "mejora|trámites|trámite|propuesta|propuestas|sugerencias|tramite|tramites",
-  "mensajes": [
-   "Acá podés dejarnos un comentario por tu experiencia al realizar un trámite en un organismo del Gobierno de la Ciudad Autónoma de Buenos Aires.",
-   "Te pedimos que nos brindes la dirección exacta del organismo en el cual realizaste el trámite. Tu comentario nos ayuda a mejorar la calidad de nuestro trabajo."
-  ],
-  "foto_obligatoria": false,
-  "tiene_cuestionario": true,
-  "no_requiere_direccion": false
- },
- {
   "codigo": "1364323927042",
   "concepto": "Publicidad / locales comerciales - SUBTE",
   "rubro": "SUBTE",
@@ -5451,20 +5361,6 @@
    "Esto incluye: dispositivo en mal estado, publicidad indebida, u obstrucción de los espacios de tránsito."
   ],
   "foto_obligatoria": false,
-  "tiene_cuestionario": true,
-  "no_requiere_direccion": false
- },
- {
-  "codigo": "1526392974865",
-  "concepto": "Punto Verde cerrado en horario de atención",
-  "rubro": "HIGIENE",
-  "categoria_madre": "Limpieza y Reciclado",
-  "palabras_clave": "punto|puntos|verde|verdes|residuos|reciclable|reciclables|reciclaje|recibir|bolsas|cerrado|horario|atención|cierre|horarios",
-  "mensajes": [
-   "Acá podés reportar un Punto Verde que se encuentre cerrado en el horario previsto para la atención al público.",
-   "Los Puntos Verdes son puestos de recepción de materiales reciclables y residuos especiales ubicados en parques y plazas. Tené en cuenta que los mismos, están abiertos de martes a viernes de 14 a 19 horas y sábados de 10 a 18 horas."
-  ],
-  "foto_obligatoria": true,
   "tiene_cuestionario": true,
   "no_requiere_direccion": false
  },
@@ -5503,12 +5399,12 @@
   "categoria_madre": "Asesoramiento a gastronómicos",
   "palabras_clave": "",
   "mensajes": [
-   "Recordá que nuestra Mesa de Ayuda Virtual (MAVi) está destinada exclusivamente a asesorar a emprendimientos del sector gastronómico sobre los trámites que deben realizar ante el Gobierno de la Ciudad. Este no es un canal de denuncias. Para formalizar tu denuncia, debés hacerlo telefónicamente a través de la línea 147 o mediante Boti .",
-   "Recordá que las denuncias referentes a habilitación, obras, instalaciones, medidas de seguridad, higiene, bromatología y ruidos molestos deben realizarse ante la AGC .",
-   "Denuncias por incumplimiento de normas relativas a las condiciones de trabajo, salud, higiene y seguridad laboral deben realizarse ante la Dirección General de Protección del Trabajo .",
-   "Las denuncias relativas a las condiciones del servicio, el ejercicio de los derechos comerciales o incumplimientos en la relación de consumo deben tramitarse en forma digital o presencial ante la Dirección General de Defensa al Consumidor .",
-   "Denuncias por ocupación indebida del espacio público o higiene urbana deben realizarse ante el Ministerio de Espacio Público .",
-   "Por contaminación, vibraciones, trascendencia calórica, humos y olores, efluentes, aceites y residuos peligroso deberá dirigirse a la Agencia de Protección Ambiental ."
+   "Recordá que nuestra Mesa de Ayuda Virtual (MAVi) está destinada exclusivamente a asesorar a emprendimientos del sector gastronómico sobre los trámites que deben realizar ante el Gobierno de la Ciudad. Este no es un canal de denuncias. Para formalizar tu denuncia, debés hacerlo telefónicamente a través de la línea 147 o mediante Boti.",
+   "Recordá que las denuncias referentes a habilitación, obras, instalaciones, medidas de seguridad, higiene, bromatología y ruidos molestos deben realizarse ante la AGC.",
+   "Denuncias por incumplimiento de normas relativas a las condiciones de trabajo, salud, higiene y seguridad laboral deben realizarse ante la Dirección General de Protección del Trabajo.",
+   "Las denuncias relativas a las condiciones del servicio, el ejercicio de los derechos comerciales o incumplimientos en la relación de consumo deben tramitarse en forma digital o presencial ante la Dirección General de Defensa al Consumidor.",
+   "Denuncias por ocupación indebida del espacio público o higiene urbana deben realizarse ante el Ministerio de Espacio Público.",
+   "Por contaminación, vibraciones, trascendencia calórica, humos y olores, efluentes, aceites y residuos peligroso deberá dirigirse a la Agencia de Protección Ambiental."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -5619,7 +5515,7 @@
    "Si presentaste una solicitud de Acceso a la Información (Ley 104) que no fue contestada o si no estás satisfecho con la respuesta obtenida, acá podés realizar un reclamo ante el Órgano Garante del Derecho de Acceso a la Información (Ley 104). También podés denunciar un incumplimiento por parte de una oficina de gobierno de las obligaciones de transparencia establecidas por la Ley 104.",
    "Si tu reclamo se debe a que tu solicitud de información fue mal respondida o no recibiste respuesta, tenés hasta 15 días hábiles a partir de la notificación de la respuesta o desde la fecha del vencimiento del plazo de 15 días hábiles (con posibilidad de prórroga de hasta diez días hábiles más) para que el organismo te brinde una respuesta. Además, en todo momento podés presentar un reclamo si algún área está incumpliendo sus obligaciones de transparencia activa.",
    "Para realizar un reclamo de Acceso a la Información Pública, te pedimos que adjuntes imágenes claras y legibles de tu solicitud y de la respuesta obtenida, o nos indiques el número de expediente por el que se tramitó tu solicitud.",
-   "En caso de querer realizar otro tipo de reclamo que no esté relacionado con el Órgano Garante del Derecho de Acceso a la Información (Ley 104), te pedimos que ingreses a través de: Mesa de ayuda de sistemas y trámites digitales , Sugerencias y Libro de Quejas , o en la web de BA Colaborativa , donde vas a encontrar todos los servicios disponibles y podrás elegir el más acorde a tu pedido."
+   "En caso de querer realizar otro tipo de reclamo que no esté relacionado con el Órgano Garante del Derecho de Acceso a la Información (Ley 104), te pedimos que ingreses a través de: Mesa de ayuda de sistemas y trámites digitales, Sugerencias y Libro de Quejas, o en la web de BA Colaborativa, donde vas a encontrar todos los servicios disponibles y podrás elegir el más acorde a tu pedido."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -5720,8 +5616,8 @@
   "palabras_clave": "Ecobici|bici|bicis|bicicleta|bicicletas|rota|reparar|rotas|reparación",
   "mensajes": [
    "Acá podés reportar una bicicleta dañada o defectuosa del sistema BA Ecobici por Tembici.",
-   "Si querés reportar inconvenientes con la devolución de la bicicleta, ingresá acá .",
-   "Si necesitás solicitar la reparación de una estación fuera de servicio, hacé clic acá .",
+   "Si querés reportar inconvenientes con la devolución de la bicicleta, ingresá acá.",
+   "Si necesitás solicitar la reparación de una estación fuera de servicio, hacé clic acá.",
    "Recordá que podés presionar el botón de mantenimiento ubicado en el anclaje, arriba del lector de tarjetas. Este botón, al ser accionado, avisa instantáneamente al centro de operaciones de BA Ecobici por Tembici, e impide que esa bicicleta sea retirada por otro usuario."
   ],
   "foto_obligatoria": false,
@@ -5736,7 +5632,7 @@
   "palabras_clave": "cesto|reparación|reparar|papelera|pote|de|basura|limpieza|desechos|arreglar|dañado|dañada|dañadomejorar|instalar|deterioradocestoreparaciónrepararpapelera|limpiezabasura|cestocesto|saneamiento|urbano",
   "mensajes": [
    "Acá podés pedir la reparación de un cesto papelero si se encuentra roto o deteriorado.",
-   "Si te referís a un contenedor de residuos, ingresá tu solicitud desde la opción de Reparación de contenedor ."
+   "Si te referís a un contenedor de residuos, ingresá tu solicitud desde la opción de Reparación de contenedor."
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": true,
@@ -5763,8 +5659,8 @@
   "palabras_clave": "cunetas|zanja|desaguadero|reparacion|reparar|mejorar|pavimento|desague|CUNETA",
   "mensajes": [
    "Aquí podés solicitar la reparación de una cuneta. Esta sirve para asegurar el deslizamiento continuo y sin obstáculos del agua.",
-   "Si lo que querés es la reparación de un bache en la calle, ingresá tu solicitud desde la opción de \"Reparación de bache\" .",
-   "Si querés la reparación del cordón de la vereda, ingresá a \"Reparación/construcción de cordón\" ."
+   "Si lo que querés es la reparación de un bache en la calle, ingresá tu solicitud desde la opción de \"Reparación de bache\".",
+   "Si querés la reparación del cordón de la vereda, ingresá a \"Reparación/construcción de cordón\"."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": false,
@@ -5777,8 +5673,10 @@
   "categoria_madre": "Calles",
   "palabras_clave": "inconvenientes|problemas|reparación|construcción|dársena|calle|parada|colectivo|detención|Darsena|DASERNA|DARSENAS",
   "mensajes": [
-   "Aquí podés solicitar la construcción/reparación del hormigón de las calzadas cuyo propósito es la detención transitoria de vehículos para operaciones de descenso o ascenso de pasajeros a colectivos.",
-   "Si te referís a la reparación de una parada de colectivo, ingresá desde la opción de \"Reparación de parada de colectivo\"; si te referís a un refugio, desde la opción de \"Reparación de refugio de colectivo\"."
+   "Aquí podés solicitar la reparación del hormigón de las calzadas cuyo propósito es la detención transitoria de vehículos para operaciones de descenso o ascenso de pasajeros a colectivos.",
+   "Si te referís a la reparación de una parada de colectivo, ingresá desde la opción de \"Reparación de parada de colectivo\"; si te referís a un refugio, desde la opción de \"Reparación de refugio de colectivo\".",
+   "Si tu solicitud refiere a la instalación de dársenas de carga y descarga en la vía pública, debes realizar el siguiente trámite",
+   "Para solicitar la instalación de una nueva parada de colectivos, debes realizarlo acá"
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": false,
@@ -5951,7 +5849,7 @@
   "categoria_madre": "Pluviales",
   "palabras_clave": "boca|registro|pluvial|tapa|abierta|calle|hedijas",
   "mensajes": [
-   "Acá podés solicitar la colocación de la rejilla del sumidero/alcantarilla o boca de registro pluvial, si se encuentra faltante. Si lo que querés es reportar que se encuentra con inconvenientes en el hormigón, dañada o en mal estado, ingresa en \" Reparación de sumidero/alcantarilla o boca de registro pluvial rota \".",
+   "Acá podés solicitar la colocación de la rejilla del sumidero/alcantarilla o boca de registro pluvial, si se encuentra faltante. Si lo que querés es reportar que se encuentra con inconvenientes en el hormigón, dañada o en mal estado, ingresa en \"Reparación de sumidero/alcantarilla o boca de registro pluvial rota\".",
    "Tené en cuenta que podés subir una foto para ilustrar el problema.",
    "En caso de tratarse de una rejilla faltante, se realizará una intervención dentro de 48 horas luego de la verificación del faltante.",
    "Si se trata de una tapa de agua potable o cloaca deberás comunicarte con AYSA al 0800-321-AGUA (2482)."
@@ -5967,7 +5865,7 @@
   "categoria_madre": "Pluviales",
   "palabras_clave": "boca|registro|pluvial|tapa|abierta|calle|hedijas",
   "mensajes": [
-   "Acá podés solicitar la reparación de la rejilla del sumidero/alcantarilla o boca deregistro pluvial, si se encuentra con inconvenientes en el hormigón, dañado o en mal estado. Si esta se encuentra faltante, ingresa en \" Reparación de sumidero/alcantarilla o boca de registro pluvial faltante \".",
+   "Acá podés solicitar la reparación de la rejilla del sumidero/alcantarilla o boca deregistro pluvial, si se encuentra con inconvenientes en el hormigón, dañado o en mal estado. Si esta se encuentra faltante, ingresa en \"Reparación de sumidero/alcantarilla o boca de registro pluvial faltante\".",
    "Si se trata de una tapa de agua potable o cloaca deberás comunicarte con AYSA al 0800-321-AGUA (2482)."
   ],
   "foto_obligatoria": true,
@@ -6057,24 +5955,10 @@
   "mensajes": [
    "Acá podés pedir la reposición de un cesto papelero.",
    "La ubicación de los cestos responde a criterios técnicos que buscan la mayor eficiencia en el servicio de higiene de tu cuadra.",
-   "Si te referís a un contenedor de residuos, ingresá tu solicitud desde la opción de “ Reposición de contenedor \"."
+   "Si te referís a un contenedor de residuos, ingresá tu solicitud desde la opción de “Reposición de contenedor\"."
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": false,
-  "no_requiere_direccion": false
- },
- {
-  "codigo": "1539974414957",
-  "concepto": "Reposición de contenedor",
-  "rubro": "HIGIENE",
-  "categoria_madre": "Limpieza y Reciclado",
-  "palabras_clave": "contenedor|reposicion|reponer|zona|contenerizada|solicitud|mejorar|acomodar|reparar|arreglar|instalacion",
-  "mensajes": [
-   "Acá podés solicitar la reposición de un contenedor de residuos.",
-   "La ubicación de los contenedores responde a criterios técnicos que buscan la mayor eficiencia en el servicio de higiene de tu cuadra."
-  ],
-  "foto_obligatoria": true,
-  "tiene_cuestionario": true,
   "no_requiere_direccion": false
  },
  {
@@ -6084,11 +5968,12 @@
   "categoria_madre": "Limpieza y Reciclado",
   "palabras_clave": "punto|puntos|verde|verdes|residuos|reciclable|reciclables|reciclaje|recibir|bolsas|acumuladas|acumulados|sucio|tirado",
   "mensajes": [
-   "Acá podés reportar residuos diseminados o acumulados fuera de un Punto Verde.",
-   "Los Puntos Verdes son puestos de recepción de materiales reciclables y residuos especiales ubicados en parques y plazas."
+   "Los Puntos Verdes son puestos de recepción de materiales reciclables y residuos especiales ubicados en parques y plazas. NO son contenedores verdes.",
+   "Si querés ingresar un reclamo por contenedor verde, ingresá a la sección Cestos y Contenedores de Limpieza y Reciclado",
+   "Acá podés reportar residuos diseminados o acumulados fuera del Punto Verde."
   ],
   "foto_obligatoria": true,
-  "tiene_cuestionario": false,
+  "tiene_cuestionario": true,
   "no_requiere_direccion": false
  },
  {
@@ -6154,10 +6039,10 @@
   "categoria_madre": "Limpieza y Reciclado",
   "palabras_clave": "Mueble|Madera|Heladera|Cocina|Calefón|Lavarropas|Cómoda|Termotanque|Televisor|Monitor|Colchón|Cama|Placard|Computadora|Sillón|Electrodoméstico,|limpieza,|recoger,|retirar,|saneamiento|urbano",
   "mensajes": [
-   "Acá podés solicitar el retiro de muebles o electrodomésticos en desuso que ya no puedan utilizarse. Si tu bien en desuso se encuentra en funcionamiento, ingresá tu solicitud en \" Donación de bienes del hogar en desuso \".",
+   "Acá podés solicitar el retiro de muebles o electrodomésticos en desuso que ya no puedan utilizarse. Si tu bien en desuso se encuentra en funcionamiento, ingresá tu solicitud en \"Donación de bienes del hogar en desuso\".",
    "En caso de que tus muebles o electrodomésticos en desuso no se encuentren en buen estado, primero deberás ingresar esta solicitud y luego sacarlos a la vereda de tu domicilio. El equipo de recolección pasará a buscarlos dentro de las próximas 48 horas.",
    "El Servicio Público de Higiene Urbana retira muebles, colchones, electrodomésticos y otros objetos grandes. Evitá arrojar estos objetos dentro de los contenedores ya que pueden dañarlos; o sobre los sumideros, ya que pueden taparlos e impedir el desagote del agua de lluvia.",
-   "Te pedimos que escribas \"Recolección programada\" en un papel y lo pegues sobre los residuos, para indicar que ya solicitaste la recolección de los mismos. Si te referís a restos de obra o escombros, solicitá el \" Retiro de escombros/restos de obra \"."
+   "Te pedimos que escribas \"Recolección programada\" en un papel y lo pegues sobre los residuos, para indicar que ya solicitaste la recolección de los mismos. Si te referís a restos de obra o escombros, solicitá el \"Retiro de escombros/restos de obra\"."
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": true,
@@ -6219,7 +6104,7 @@
   "mensajes": [
    "Aquí podés reportar ruidos y vibraciones de carácter molestos generados por establecimientos que NO ejerzan una actividad económica y aquéllos provenientes de fuentes móviles (Consorcios de Propietarios, Autopistas, Líneas de colectivo o Transportes. Club social, cultural o deportivo. Establecimientos Públicos, Asociaciones Civiles sin fines de lucro o Iglesias/Templos).",
    "Para verificar la infracción a la normativa, el inspector debe realizar las mediciones técnicas desde tu domicilio, en caso de no poder hacerlo tu solicitud podrá ser desestimada debido a la imposibilidad de realizar la medición correctamente. Te contactaremos para coordinar fecha y horarios.",
-   "Si se trata de problemas entre particulares o vecinos (como por ejemplo: la molestia proviene de un domicilio particular o la fuente corresponde a voces humanas, ladridos de perro, ruidos ocasionados por el movimiento de mobiliario o ruidos por pelotazos) podés solicitar el servicio de mediación comunitaria en https://buenosaires.gob.ar/tramites/mediaciones o denunciarlo en el Ministerio Público Fiscal https://denuncias.fiscalias.gob.ar/ .",
+   "Si se trata de problemas entre particulares o vecinos (como por ejemplo: la molestia proviene de un domicilio particular o la fuente corresponde a voces humanas, ladridos de perro, ruidos ocasionados por el movimiento de mobiliario o ruidos por pelotazos) podés solicitar el servicio de mediación comunitaria en https://buenosaires.gob.ar/tramites/mediaciones o denunciarlo en el Ministerio Público Fiscal https://denuncias.fiscalias.gob.ar/.",
    "Si tu denuncia está relacionada con malos olores, humo o derrames, podés ingresar tu solicitud desde las opciones \"Malos olores / humos / gases tóxicos\", \"Derrame de líquidos peligrosos / industriales\"."
   ],
   "foto_obligatoria": false,
@@ -6234,7 +6119,7 @@
   "palabras_clave": "",
   "mensajes": [
    "Aquí podés reportar ruidos molestos generados por instalaciones irregulares en establecimientos comerciales. Esto puede incluir: calderas, aires acondicionados, ventilación electromecánica, elevadores o instalaciones eléctricas (parlantes, amplificadores).",
-   "Si se trata de problemas entre particulares o vecinos (como por ejemplo: voces humanas, ladridos de perro, ruidos ocasionados por el movimiento de mobiliario o ruidos por pelotazos) podés solicitar el servicio de mediación comunitaria en https://buenosaires.gob.ar/tramites/mediaciones o denunciarlo en el Ministerio Público Fiscal https://denuncias.fiscalias.gob.ar/ .",
+   "Si se trata de problemas entre particulares o vecinos (como por ejemplo: voces humanas, ladridos de perro, ruidos ocasionados por el movimiento de mobiliario o ruidos por pelotazos) podés solicitar el servicio de mediación comunitaria en https://buenosaires.gob.ar/tramites/mediaciones o denunciarlo en el Ministerio Público Fiscal https://denuncias.fiscalias.gob.ar/.",
    "Analizaremos tu solicitud para verificar si corresponde planificar una inspección. Por este motivo, te pedimos que completes toda la información del cuestionario.",
    "El inspector verificará el establecimiento comercial pudiendo, de ser necesario, contactarte para coordinar fecha y horario a fin de ingresar a tu domicilio y verificar lo denunciado.",
    "Si lo que querés es reportar malos olores, humo o derrames, podés ingresar tu solicitud desde las opciones \"Malos olores / humos / gases tóxicos\", \"Derrame de líquidos peligrosos / industriales\"."
@@ -6419,7 +6304,7 @@
   "mensajes": [
    "Acá podés reportar un inconveniente durante un viaje en taxi. Esto incluye: conducción imprudente del taxista, alargue del recorrido, problemas con el estado del vehículo o con el trato y atención recibida.",
    "Si tenés el ticket de viaje te pedimos que lo adjuntes. La información que brindes es confidencial.",
-   "Si fuiste víctima de una situación de acoso, realizá la denuncia acá ."
+   "Si fuiste víctima de una situación de acoso, realizá la denuncia acá."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -6668,8 +6553,8 @@
   "palabras_clave": "vaciado|vaciar|cesto|papelera|limpiar|saneamiento|urbano",
   "mensajes": [
    "Acá podés solicitar el vaciado de un cesto papelero.",
-   "Si lo que querés es solicitar el lavado de un cesto papelero por falta de higiene o malos olores, ingresá en “ Lavado de cesto papelero \"",
-   "Si te referís a un contenedor de residuos, ingresá tu solicitud desde la opción de “ Vaciado de contenedor \"."
+   "Si lo que querés es solicitar el lavado de un cesto papelero por falta de higiene o malos olores, ingresá en “Lavado de cesto papelero\"",
+   "Si te referís a un contenedor de residuos, ingresá tu solicitud desde la opción de “Vaciado de contenedor\"."
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": false,
@@ -6683,7 +6568,7 @@
   "palabras_clave": "limpieza|vaciado|vaciar|basura|contenedor|lleno|sucio|recipiente|saneamiento|urbano",
   "mensajes": [
    "Acá podés solicitar el vaciado de un contenedor de residuos.",
-   "Si lo que querés es solicitar el lavado de un contenedor por falta de higiene o malos olores, ingresá en Lavado de contenedor ."
+   "Si lo que querés es solicitar el lavado de un contenedor por falta de higiene o malos olores, ingresá en Lavado de contenedor."
   ],
   "foto_obligatoria": true,
   "tiene_cuestionario": true,
@@ -6826,26 +6711,13 @@
   "categoria_madre": "Desarrollo Económico",
   "palabras_clave": "Inscripción,|Expo|Empleo,|Búsqueda|de|trabajo,|Barrio|Busqueda|inscripcion|mugica",
   "mensajes": [
-   "Si estás buscando trabajo o querés conocer nuevas oportunidades laborales, te esperamos en la <b>Expo Empleo del Barrio Mugica Jueves 10 de Septiembre de 11hs a 16hs. Centro Comunitario Barrio Mugica (Vicuña 885) <b>",
-   "¡No te pierdas la oportunidad de que muchas empresas te conozcan!</P>",
-   "<b>Para asistir, inscribite en el siguiente formulario. </b>",
-   "Si necesitás más información escribinos al 11 2243-7571 <P> <b>Términos y condiciones: </b>",
+   "Si estás buscando trabajo o querés conocer nuevas oportunidades laborales, te esperamos en la Expo Empleo del Barrio Mugica Jueves 10 de Septiembre de 11hs a 16hs. Centro Comunitario Barrio Mugica (Vicuña 885)",
+   "¡No te pierdas la oportunidad de que muchas empresas te conozcan!",
+   "Para asistir, inscribite en el siguiente formulario.",
+   "Si necesitás más información escribinos al 11 2243-7571 Términos y condiciones:",
    "Se admitirá una inscripción por persona. No serán válidos los formularios que se encuentren incompletos o que contengan datos falsos o inexactos.",
    "Al dejarnos tus datos prestas tu consentimiento para recibir por WhatsApp, correo electrónico, SMS, llamado telefónico y demás canales digitales, información sobre actos, actividades y servicios del GCABA. Siempre tendrás la posibilidad de darte de baja cuando recibas la información.",
-   "El GCABA tratará tus datos personales de acuerdo a la Ley 1845, de Protección de Datos de CABA. Podrás solicitar el acceso, la supresión o actualización de tus datos. La Defensoría del Pueblo es el órgano de control de la Ley 1845. Ante cualquier duda ponerse en contacto al 147 o al 0800-999-2727 (si llamas desde fuera de CABA).</p>"
-  ],
-  "foto_obligatoria": false,
-  "tiene_cuestionario": true,
-  "no_requiere_direccion": true
- },
- {
-  "codigo": "1784640033320",
-  "concepto": "Consultá el estado de tu denuncia - Dirección General de Defensa y Protección al Consumidor",
-  "rubro": "DEFENSA AL CONSUMIDOR",
-  "categoria_madre": "Mesa de ayuda de sistemas y trámites digitales",
-  "palabras_clave": "Defensa|al|consumidor|Denuncia|Reclamo|empresa|administradores|de|consorcio|Denuncias|administrador|RPA|RPAeucniac-def|defensa|del|denunciar|comercio|reclamo|reclamo|comercio|reclamo|reclamo|derechos|protección|proteccion|consulta|denuncia|edificio|RPAC",
-  "mensajes": [
-   "Debes completar los datos para conocer el estado de tu denuncia. "
+   "El GCABA tratará tus datos personales de acuerdo a la Ley 1845, de Protección de Datos de CABA. Podrás solicitar el acceso, la supresión o actualización de tus datos. La Defensoría del Pueblo es el órgano de control de la Ley 1845. Ante cualquier duda ponerse en contacto al 147 o al 0800-999-2727 (si llamas desde fuera de CABA)."
   ],
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
@@ -6863,5 +6735,325 @@
   "foto_obligatoria": false,
   "tiene_cuestionario": true,
   "no_requiere_direccion": false
+ },
+ {
+  "codigo": "1516375716372",
+  "concepto": "TAPA DE EMPRESA DE SERVICIO PUBLICO: Rota/Faltante",
+  "rubro": "VEREDAS",
+  "categoria_madre": "Calles",
+  "palabras_clave": "",
+  "mensajes": [
+   "Aquí podés solicitar la reparación, reposición de una tapa de empresa de servicio público en la veredas que se encuentre rota, faltante."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": false,
+  "no_requiere_direccion": false
+ },
+ {
+  "codigo": "1666371818821",
+  "concepto": "CICLOVÍA: REPARACIÓN BACHE/HUNDIMIENTO",
+  "rubro": "CALZADA",
+  "categoria_madre": "Calles",
+  "palabras_clave": "bache|agujero|hueco|rotura|calle|rota|calzada|vache|auero|roto|poso|pozo|pavimento|pabimento|vereda|daño|reparacion|arreglar|mejorar|reparación",
+  "mensajes": [
+   "Acá podés solicitar la reparación de un bache en la ciclovía.",
+   "En caso de peligro por hundimiento de veredas debés llamar al 103 (Emergencias las 24 horas los 365 días del año) para su intervención en forma inmediata."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": false,
+  "no_requiere_direccion": false
+ },
+ {
+  "codigo": "1736949572433",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Personal Docente - Consultas sobre tu cuenta @bue - Habilitar cuenta @bue existente",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "cuentas|BUE|cuenta",
+  "mensajes": [
+   "Para solicitar la creación de cuenta @bue, tenés que tener tu título secundario y/o habilitante para adjuntarlo en frente y dorso en formato PDF, JPG o PNG. Asegurate que el mismo sea legible.",
+   "Si tenés cuenta bue, pero no recordás la contraseña, podés recuperarla desde este Portal.",
+   "Si en algún momento obtuviste una cuenta @bue pero no recordás cómo era, podés recuperarla acá."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1736949876861",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Personal Docente - Consultas sobre tu cuenta @bue - Modificar correo alternativo",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Para solicitar la creación de cuenta @bue, tenés que tener tu título secundario y/o habilitante para adjuntarlo en frente y dorso en formato PDF, JPG o PNG. Asegurate que el mismo sea legible.",
+   "Si ya tenés cuenta @bue, pero no recordás la contraseña, podés recuperarla desde este Portal.",
+   "Si en algún momento tuviste una cuenta @bue pero no recordás cómo era, podés recuperarla acá."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1736955503355",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Personal No docente - Modificación de datos asociados a tu cuenta",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Esta mesa de ayuda está destinada a Personal No Docente que ejerce su puesto en establecimientos educativos.",
+   "Podés verificar tu cuenta con tu número de CUIL desde acá.",
+   "Todas las consultas que se podrán realizar en este módulo están referidas a cuentas @ BUE y no están relacionadas al usuario Identidad Buenosaires /ASI (Equipo BA)."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1736956210657",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Personal No docente - Habilitar cuenta @bue existente",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Esta mesa de ayuda está destinada a Personal No Docente que ejerce su puesto en establecimientos educativos.",
+   "Podés verificar tu cuenta con tu número de CUIL desde acá.",
+   "Todas las consultas que se podrán realizar en este módulo están referidas a cuentas @ BUE y no están relacionadas al usuario Identidad Buenosaires /ASI (Equipo BA)."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1736956546663",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Personal No docente - Modificar correo alternativo",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Esta mesa de ayuda está destinada a Personal No Docente que ejerce su puesto en establecimientos educativos.",
+   "Podés verificar tu cuenta con tu número de CUIL desde acá.",
+   "Todas las consultas que se podrán realizar en este módulo están referidas a cuentas @ BUE y no están relacionadas al usuario Identidad Buenosaires /ASI (Equipo BA)."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1736959086876",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Institucional - Modificar correo del responsable de la cuenta @bue",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Esta mesa de ayuda está destinada a cuentas @bue de establecimientos educativos de gestión estatal."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1736960475974",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Institucional - Blanquear contraseña",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "Educacion|Educación",
+  "mensajes": [
+   "Esta mesa de ayuda está destinada a cuentas @bue de establecimientos educativos de gestión estatal."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1736962069755",
+  "concepto": "Educación - Cuentas @bue - Gestión Privada - Cuentas @bue personales - Habilitar cuenta @bue existente",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Esta solicitud solo puede ser realizada por autoridades legales o pedagógicas cuyo nombramiento haya sido aprobado por la Dirección General Educación de Gestión Privada y registrado en Sinigep.",
+   "Para realizar cualquier solicitud sobre tu cuenta @bue, te sugerimos tener a mano foto de tu DNI y constancia de CUIL.",
+   "Si tenés cuenta bue, pero no recordás la contraseña, podés recuperarla desde este Portal.",
+   "Si en algún momento obtuviste una cuenta @bue pero no recordás cómo era, podés recuperarla acá."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1736965457456",
+  "concepto": "Educación - Cuentas @bue - Gestión Privada - Cuentas @bue personales - Modificación de correo alternativo",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Esta solicitud solo puede ser realizada por autoridades legales o pedagógicas cuyo nombramiento haya sido aprobado por la Dirección General Educación de Gestión Privada y registrado en Sinigep.",
+   "Para realizar cualquier solicitud sobre tu cuenta @bue, te sugerimos tener a mano foto de tu DNI y constancia de CUIL.",
+   "Si estás de acuerdo clickeá confirmar."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1736965841147",
+  "concepto": "Educación - Cuentas @bue - Gestión Privada - Cuentas @bue Institucional  - Modificación de correo alternativo",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Esta solicitud solo puede ser realizada por autoridades legales o pedagógicas cuyo nombramiento haya sido aprobado por la Dirección General Educación de Gestión Privada y registrado en Sinigep.",
+   "Este espacio es exclusivo para solicitudes de cuentas institucionales (ej: a.XXXXp@bue.edu.ar o rXXX.i@bue.edu.ar). Si tu consulta es sobre una cuenta personal (ej: nombre.apellido@bue.edu.ar), realizá tu trámite haciendo clic acá",
+   "Para realizar cualquier solicitud sobre tu cuenta @bue, te sugerimos tener a mano en tu computadora foto de tu DNI y constancia de CUIL.",
+   "Si sos docente o aspirante a la docencia en la Ciudad de Buenos Aires y aún no tenés cuenta @bue, solicitala acá.",
+   "Si tenés cuenta bue, pero no recordás la contraseña, podés recuperarla desde este Portal.",
+   "Si en algún momento obtuviste una cuenta @bue pero no recordás cómo era, podés recuperarla acá."
+  ],
+  "foto_obligatoria": false,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1736966528859",
+  "concepto": "Educación - Cuentas @bue - Gestión Privada - Institucional - Blanquear contraseña",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Esta solicitud solo puede ser realizada por autoridades legales o pedagógicas cuyo nombramiento haya sido aprobado por la Dirección General Educación de Gestión Privada y registrado en Sinigep",
+   "Este espacio es exclusivo para solicitudes de cuentas institucionales (ej: a.XXXXp@bue.edu.ar o rXXX.i@bue.edu.ar). Si tu consulta es sobre una cuenta personal (ej: nombre.apellido@bue.edu.ar), realizá tu trámite haciendo clic acá"
+  ],
+  "foto_obligatoria": false,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1777987250212",
+  "concepto": "Educación - Cuentas @bue - Gestión Privada - Cuentas @bue personales  - Alta de cuenta para personal que no es autoridad",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "Cuentas|BUE|Cuenta|CuentasBUE|CuentaBUE",
+  "mensajes": [
+   "Esta solicitud debe ser realizada exclusivamente por autoridades legales o pedagógicas, con el fin de tramitar el alta de cuenta para el personal de su establecimiento.",
+   "Para gestionar la solicitud, asegurate de contar con la siguiente documentación:",
+   "Nombre y apellido de la persona a la que le querés gestionar el alta de la cuenta.",
+   "Constancia de CUIL.",
+   "Correo electrónico alternativo (que no sea dominio @bue)"
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1778261467301",
+  "concepto": "Educación - Cuentas @bue - Gestión Privada - Cuentas @bue personales  - Blanqueo de contraseña",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "cuentas|BUE|Cuenta|CuentasBUE|CuentaBUE",
+  "mensajes": [
+   "Esta solicitud solo puede ser realizada por autoridades legales o pedagógicas cuyo nombramiento haya sido aprobado por la Dirección General Educación de Gestión Privada y registrado en Sinigep.",
+   "Para este trámite, es necesario y excluyente que sepas cuál es tu correo alternativo y que tengas acceso. En caso de que no puedas ingresar o no lo recuerdes, por favor ingresá a la mesa de ayuda para Modificación de correo alternativo",
+   "Podés recuperar tu contraseña desde el Portal de Autogestión ingresando tu CUIL y tus correos (BUE y alternativo). Si tras realizar estos pasos no lográs completar el blanqueo, hacé clic aquí para confirmar la solicitud."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1779376140374",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Equipos de conducción - Alta de cuenta @bue para personal no docente",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "cuentas|bue|creación|creacion|cuentasbue",
+  "mensajes": [
+   "Esta mesa de ayuda está destinada a Equipos de Conducción con Personal No Docente a cargo en sus respectivos establecimientos educativos.",
+   "Todas las consultas que se podrán realizar en este módulo están referidas a Cuentas @ BUE y no están relacionadas al usuario Identidad Buenosaires / ASI (BADA, Equipo BA)."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1780923188390",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Personal Docente - Consultas sobre tu cuenta @bue - Problemas con vinculación en Clasificación Docente y APEL",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "cuentas|BUE|cuenta|AEPL|Clasificacion|Docente",
+  "mensajes": [
+   "Para solicitar la creación de cuenta @bue, tenés que tener tu título secundario y/o habilitante para adjuntarlo en frente y dorso en formato PDF, JPG o PNG. Asegurate que el mismo sea legible.",
+   "Si ya tenés cuenta bue, pero no recordás la contraseña, podés recuperarla desde este Portal.",
+   "Si en algún momento obtuviste una cuenta @bue pero no recordás cómo era, podés recuperarla acá."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1782919505977",
+  "concepto": "Educación - Plataformas y sistemas -  Registro de Acompañamiento Educativo",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "RAE|Registro|de|acompañamiento|educativo|alerta",
+  "mensajes": [
+   "Estás ingresando a la mesa de ayuda de la plataforma RAE - Registro de Acompañamiento Educativo.",
+   "Para acceder al instructivo sobre el trámite, hacé clic acá"
+  ],
+  "foto_obligatoria": false,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1788285968492",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Personal Docente - Consultas sobre tu cuenta @bue - Modificación de datos asociados a tu cuenta",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Para solicitar la creación de cuenta @bue, tenés que tener tu título secundario y/o habilitante para adjuntarlo en frente y dorso en formato PDF, JPG o PNG. Asegurate que el mismo sea legible.",
+   "Si ya tenés cuenta @bue, pero no recordás la contraseña, podés recuperarla desde este Portal.",
+   "Si en algún momento tuviste una cuenta @bue, pero no recordás como era, podés recuperarla desde este acá."
+  ],
+  "foto_obligatoria": true,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1790188181027",
+  "concepto": "Sugerencias BAX",
+  "rubro": "MDA",
+  "categoria_madre": "Mesa de ayuda de sistemas y trámites digitales",
+  "palabras_clave": "bax",
+  "mensajes": [
+   "Tu opinión ayuda a mejorar la app para vos y para toda la Ciudad. Lleva menos de un minuto."
+  ],
+  "foto_obligatoria": false,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1796212630975",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Cambio DE a Comunas - Escuelas",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Esta mesa de ayuda está destinada a cuentas @bue de establecimientos educativos de gestión estatal."
+  ],
+  "foto_obligatoria": false,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
+ },
+ {
+  "codigo": "1796212659374",
+  "concepto": "Educación - Cuentas @bue - Gestión Estatal - Cambio DE a Comunas - Supervisiones y Equipos de Apoyo",
+  "rubro": "EDUCACIÓN",
+  "categoria_madre": "Educación",
+  "palabras_clave": "",
+  "mensajes": [
+   "Esta mesa de ayuda está destinada a cuentas @bue de establecimientos educativos de gestión estatal."
+  ],
+  "foto_obligatoria": false,
+  "tiene_cuestionario": true,
+  "no_requiere_direccion": true
  }
 ]
