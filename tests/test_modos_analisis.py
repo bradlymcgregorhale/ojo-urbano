@@ -2379,6 +2379,16 @@ class ApiModos(unittest.TestCase):
         self.assertIn('nombrá las asas', _decision([{'confirmadas': {}, 'dudosas': {'retiro_escombros': 'Bolsón'}}], claves))
         self.assertNotIn('nombrá las asas', _decision([], claves))
 
+    def test_prueba_trata_el_cartel_de_un_local_como_ocupacion_comercial(self):
+        # La Ciudad define la ocupación por local comercial con "mercadería, cajones o carteles".
+        from prueba_completo import _decision, _inicio
+        claves = ('ocupacion_comercial', 'obstruccion')
+        inicio = _inicio(claves)
+        self.assertIn('sus carteles, pizarras y objetos publicitarios', inicio)
+        self.assertIn('son ocupacion_comercial, no obstruccion', inicio)
+        self.assertNotIn('los carteles de precios, los cajones de apoyo y la mercadería en descarga cuentan como obstruccion',
+                         _decision([], claves))
+
     def test_prueba_define_el_bache_aunque_este_relleno_o_senalizado(self):
         from prueba_completo import _inicio
         inicio = _inicio(('reparacion_bache', 'retiro_escombros'))
