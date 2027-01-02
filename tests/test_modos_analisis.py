@@ -2379,6 +2379,12 @@ class ApiModos(unittest.TestCase):
         self.assertIn('nombrá las asas', _decision([{'confirmadas': {}, 'dudosas': {'retiro_escombros': 'Bolsón'}}], claves))
         self.assertNotIn('nombrá las asas', _decision([], claves))
 
+    def test_prueba_define_el_bache_aunque_este_relleno_o_senalizado(self):
+        from prueba_completo import _inicio
+        inicio = _inicio(('reparacion_bache', 'retiro_escombros'))
+        self.assertIn('reparacion_bache: pozo, hueco o hundimiento en la calzada', inicio)
+        self.assertIn('Cuenta aunque esté relleno con cascotes', inicio)
+
     def test_prueba_incluye_la_cazuela_vacia_en_los_criterios(self):
         from prueba_completo import _decision, _inicio
         claves = ('plantacion_arbol', 'reparacion_vereda', 'reparacion_cordon')
