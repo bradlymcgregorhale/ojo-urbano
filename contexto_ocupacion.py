@@ -16,6 +16,8 @@ _GENERICO = re.compile(r"\b(?:ocupacion(?:\s+indebida)?|uso\s+indebido)"
                        r"\s+(?:de(?:l|\s+la)?\s+)?(?:espacio\s+pu(?:blico|bilco)|vereda)\b")
 _OTRO_PEDIDO = re.compile(r"\b(?:gastronom\w*|ambulantes?|manteros?|motos?|vehiculos?|"
                            r"mal estacionad\w*|retiro de|retirar|levantar)\b")
+# Un deck es del área gastronómica: ese pedido no se decide entre local comercial y barrera.
+_DECK = re.compile(r"\bdecks?\b")
 _NEGACION = re.compile(r"\b(?:no (?:es|hay|denuncio)|sin)\s+(?:una?\s+)?$")
 _DENTRO_DEL_LOCAL = re.compile(
     r"\b(?P<negado>(?:no|ni)\s+(?:(?:estan?|quedan?|se (?:ven?|encuentran?))\s+)?(?:en el )?)?"
@@ -50,6 +52,8 @@ def mercaderia_en_interior(*descripciones):
 
 def _pide_ocupacion(contexto, *, prueba=False, pedido_mixto=False):
     texto = _normalizar(contexto)
+    if _DECK.search(texto):
+        return False
     explicito = _EXPLICITO.search(texto)
     if prueba and explicito is None:
         explicito = _EXPLICITO_EP.search(texto)

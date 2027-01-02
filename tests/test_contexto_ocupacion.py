@@ -39,6 +39,14 @@ class ContextoOcupacionTest(unittest.TestCase):
         self.assertEqual(resultado["reclamo_foto"]["codigo"], "118020")
         self.assertEqual(resultado["solicitudes_sugeridas"]["servicios"], ["obstruccion"])
 
+    def test_un_deck_no_se_decide_entre_local_comercial_y_barrera(self):
+        # Caso 3025: el vecino nombró el deck de un local y el pedido quedó como obstrucción.
+        resultado = {"problemas": [{"key": "obstruccion", "fuentes": 1}],
+                     "categorias_contexto": [{"key": "ocupacion_gastronomica", "respaldo_visual": "compatible"}]}
+        for texto in ("ocupación local vereda deck", "Ocupación local decks en calle"):
+            contexto_ocupacion.aplicar(resultado, texto)
+            self.assertNotIn("reclamo_foto", resultado)
+
     def test_obstruccion_y_mercaderia_confirmadas_tienen_servicios_distintos(self):
         problemas = [{"key": clave, "fuentes": 2} for clave in ("obstruccion", "ocupacion_comercial")]
         resultado = {"problemas": problemas}

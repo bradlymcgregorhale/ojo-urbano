@@ -2390,6 +2390,13 @@ class ApiModos(unittest.TestCase):
         inicio = _inicio(claves)
         self.assertIn('plantacion_arbol: plantera o cazuela vacía y abierta', inicio)
 
+    def test_prueba_define_el_deck_como_ocupacion_gastronomica(self):
+        from prueba_completo import _REGLAS_PEDIDOS, _inicio
+        inicio = _inicio(('ocupacion_gastronomica', 'ocupacion_comercial', 'obstruccion'))
+        self.assertIn('ocupacion_gastronomica: deck, plataforma o cerramiento', inicio)
+        self.assertIn('aunque esté vacío, cerrado o sin mesas a la vista', inicio)
+        self.assertIn('Si el texto nombra un deck, el pedido es ocupacion_gastronomica', _REGLAS_PEDIDOS)
+
     def test_prueba_pasa_las_observaciones_previas_como_datos(self):
         decisiones = []
         for color in ('azul', 'verde', None):
